@@ -200,7 +200,8 @@ export async function createStage(container) {
   const api = {
     scene, camera, renderer, anchors: A, info,
     setLook, setFace, grandma,
-    reset() { R.pos.copy(A.Robot_Home.p); R.yaw = A.Robot_Home.face; restArms(); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
+    reset() { R.pos.copy(A.Robot_Home.p); R.yaw = 0.35; // 待命時面向鏡頭
+      restArms(); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
     /** 播一個狀況：開到那間房間，看、做動作、顯示結果。onSee/onAct 讓網頁更新文字 */
     async playEvent(ev, { fast = false, onSee, onAct } = {}) {
       restArms();
@@ -210,7 +211,7 @@ export async function createStage(container) {
       await doAct(ev.act, fast); onAct && onAct();
       await showOutcome(ev.out, fast); if (!fast) await sleep(650);
     },
-    async home(fast) { restArms(); setFace('idle'); await driveTo('Robot_Home', fast); },
+    async home(fast) { restArms(); setFace('idle'); await driveTo('Robot_Home', fast); if (fast) { R.yaw = 0.35; applyRobot(); } else await turnTo(0.35); },
     stop() { running = false; },
     start() { if (!running) { running = true; clock.getDelta(); frame(); } },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); },
