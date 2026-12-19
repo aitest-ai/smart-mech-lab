@@ -166,15 +166,16 @@ anchor('Spot_entrance', cx, 1.7, 0, math.pi); anchor('Door_Out', cx, RD - 0.45, 
 i = 1; cx = CX(i)
 box('Rug_living', cx - 1.3, 0.8, 0, cx + 1.3, 2.8, 0.012, M['rug'], bevel=0.004)
 # 沙發（靠後牆，面向前面）
-sx0, sx1, sy0 = cx - 1.1, cx + 0.9, 2.55
+sx0, sx1, sy0 = cx - 1.1, cx + 0.9, 2.72  # 座深約 0.45 m，配合阿嬤的大腿長度，坐進去膝蓋剛好在座墊前緣外
 box('SofaBase', sx0, sy0, 0.08, sx1, RD - 0.12, 0.27, M['sofa'], bevel=0.04)
-for k in range(2): blob('SofaSeat', (sx0 + 0.5 + k * 1.0, sy0 + 0.42, SEAT - 0.06), (0.96, 0.8, 0.12), M['sofa'], bevel=0.06)
+for k in range(2): blob('SofaSeat', (sx0 + 0.5 + k * 1.0, sy0 + 0.25, SEAT - 0.06), (0.96, 0.5, 0.12), M['sofa'], bevel=0.05)
 blob('SofaBack', ((sx0 + sx1) / 2, RD - 0.22, 0.72), (sx1 - sx0, 0.2, 0.62), M['sofa'], bevel=0.08)
-for x in (sx0, sx1): blob('SofaArm', (x, sy0 + 0.5, 0.56), (0.18, 0.92, 0.36), M['sofa'], bevel=0.06)
-blob('Cushion', (sx1 - 0.32, RD - 0.4, 0.68), (0.4, 0.14, 0.38), M['cushion'], bevel=0.06)
+for k in range(2): blob('SofaBackCushion', (sx0 + 0.5 + k * 1.0, RD - 0.4, 0.66), (0.92, 0.16, 0.42), M['sofa'], bevel=0.07)
+for x in (sx0, sx1): blob('SofaArm', (x, (sy0 + RD - 0.12) / 2, 0.56), (0.18, RD - 0.12 - sy0, 0.36), M['sofa'], bevel=0.06)
+blob('Cushion', (sx1 - 0.3, RD - 0.52, 0.66), (0.36, 0.12, 0.34), M['cushion'], bevel=0.05)
 for x in (sx0 + 0.1, sx1 - 0.1):
     for y in (sy0 + 0.05, RD - 0.18): cyl('SofaLeg', x, y, 0, 0.025, 0.08, M['teak'], seg=8)
-anchor('Seat_Sofa', sx0 + 0.5, sy0 + 0.3, 0.0, 0.0)  # 阿嬤坐的位置（腳底在地上，臀部高度由坐姿決定）
+anchor('Seat_Sofa', sx0 + 0.5, sy0 + 0.27, 0.0, 0.0)  # 阿嬤坐的位置（骨盆正下方；背靠著靠墊）
 # 茶几
 box('CoffeeTableTop', cx - 0.65, 1.35, 0.4, cx + 0.45, 1.95, 0.45, M['teak'], bevel=0.015)
 box('CoffeeTableShelf', cx - 0.6, 1.4, 0.12, cx + 0.4, 1.9, 0.14, M['teak'])
@@ -229,7 +230,7 @@ for k, (x, face) in enumerate(((tx - 0.85, -math.pi / 2), (tx + 0.85, math.pi / 
     for dx in (-0.18, 0.18):
         for dy in (-0.18, 0.18): box('ChairLeg', x + dx - 0.02, ty + dy - 0.02, 0, x + dx + 0.02, ty + dy + 0.02, SEAT - 0.04, M['teak'])
 anchor('Seat_Dining', tx - 0.9, ty, 0.0, math.pi / 2)
-anchor('Spot_kitchen', tx - 0.1, 0.72, 0, math.pi); anchor('Floor_kitchen', cx + 0.5, 1.9, 0, -0.5)
+anchor('Spot_kitchen', tx - 0.1, 0.72, 0, math.pi); anchor('Floor_kitchen', cx + 0.95, 1.2, 0, -0.55)  # 餐桌前面的空地（不要在桌子底下）
 
 # ---------- 臥室 ----------
 i = 3; cx = CX(i)

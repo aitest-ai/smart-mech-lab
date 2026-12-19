@@ -160,16 +160,58 @@ X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 # 符號：四肢朝下的骨頭繞 X 轉負角度＝往前抬；脊椎繞 X 轉正角度＝往前彎
 def stoop(k=1.0):  # 長者的姿勢：微駝背、頭往前
     rot('spine_02', X, 5 * k); rot('spine_03', X, 5 * k); rot('neck_01', X, 5 * k); rot('head', X, -6 * k)
-def pose_sit():  # 坐在椅子或沙發上，手放在大腿上
+FINGERS = ('index', 'middle', 'ring', 'pinky')
+def bdir(name):
+    pb = PB[name]; return (pb.tail - pb.head).normalized()
+def aim(name, target, k=1.0):
+    """把骨頭轉向某個方向（骨架座標），k<1 只轉一部分"""
+    d = bdir(name); q = d.rotation_difference(Vector(target).normalized())
+    if k < 1: q = Quaternion().slerp(q, k)
+    ax, ang = q.to_axis_angle()
+    if abs(ang) > 1e-4: rot(name, ax, math.degrees(ang))
+def relax_hand(side, curl=0.22):
+    """手指放鬆：每一節手指大致順著上一節（原本的模型是握拳）"""
+    for f in FINGERS:
+        for seg, par in (('01', 'hand_'), ('02', f + '_01_'), ('03', f + '_02_')):
+            nm = f'{f}_{seg}_{side}'; pn = par + side if par == 'hand_' else par + side
+            dp = bdir(pn); d = bdir(nm)
+            aim(nm, dp.lerp(d, curl))
+    for seg in ('02', '03'):
+        aim(f'thumb_{seg}_{side}', bdir(f'thumb_{"01" if seg == "02" else "02"}_{side}').lerp(bdir(f'thumb_{seg}_{side}'), 0.3))
+def reach(side, target, bones=(('upperarm_', X), ('upperarm_', Y), ('lowerarm_', X)), iters=60):
+    """轉動上臂、前臂，讓手腕到達目標位置（座標下降法）"""
+    tgt = Vector(target); err = lambda: (PB['hand_' + side].head - tgt).length
+    step = 8.0
+    for _ in range(iters):
+        best = err(); moved = False
+        for bn, ax in bones:
+            for sgn in (1, -1):
+                rot(bn + side, ax, sgn * step); e = err()
+                if e < best - 1e-4: best = e; moved = True; break
+                rot(bn + side, ax, -sgn * step)
+        if not moved:
+            step /= 2
+            if step < 0.25: break
+    return err()
+def pose_sit():  # 坐在椅子或沙發上，小腿微微往前，雙手放鬆擱在大腿上
     reset(); stoop(0.6)
     for s, sx in (('l', 1), ('r', -1)):
-        rot('thigh_' + s, X, -86); rot('calf_' + s, X, 88); rot('thigh_' + s, Y, sx * 4)
-        rot('upperarm_' + s, X, -22); rot('lowerarm_' + s, X, -48); rot('upperarm_' + s, Y, sx * 8)
-def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手放身側
-    reset(); p = PB['pelvis'].matrix.to_translation()
-    rot('pelvis', X, -90, about=p)
+        rot('thigh_' + s, X, -84); rot('calf_' + s, X, 76); rot('thigh_' + s, Y, sx * 5)
     for s, sx in (('l', 1), ('r', -1)):
-        rot('thigh_' + s, X, -14); rot('calf_' + s, X, 26); rot('upperarm_' + s, Y, sx * 10); rot('lowerarm_' + s, X, -20)
+        th = PB['thigh_' + s]; knee = th.tail; hip = th.head
+        tgt = hip.lerp(knee, 0.72) + Vector((-sx * 0.015, 0, 0.135))
+        rot('upperarm_' + s, X, -15); rot('lowerarm_' + s, X, -40)
+        print('REACH', s, round(reach(s, tgt), 3))
+        fa = bdir('lowerarm_' + s); aim('hand_' + s, Vector((fa.x * 0.5, fa.y, -0.35)))  # 手掌順著前臂、微微往下貼著腿
+        relax_hand(s)
+def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手臂貼著身體、手放在肚子旁邊
+    reset()
+    for s, sx in (('l', 1), ('r', -1)):
+        aim('upperarm_' + s, (sx * 0.2, -0.05, -1)); aim('lowerarm_' + s, (-sx * 0.25, -0.75, -0.6))
+        fa = bdir('lowerarm_' + s); aim('hand_' + s, fa); relax_hand(s, 0.3)
+    p = PB['pelvis'].matrix.to_translation()
+    rot('pelvis', X, -90, about=p)
+    for s in ('l', 'r'): rot('thigh_' + s, X, -14); rot('calf_' + s, X, 26)
     rot('head', X, -8)
 def hand_low(side, part='hand_'):
     """手掌（或腳掌）附近頂點的最低高度（相對於目前的最低點）"""
@@ -189,6 +231,7 @@ def pose_fallen():  # 跌倒在地上：側躺、膝蓋彎、一隻手往前伸�
     rot('spine_03', X, 10); rot('head', X, -10)
     p = PB['pelvis'].matrix.to_translation(); rot('pelvis', Y, 88, about=p)
     settle('upperarm_r', 'r'); settle('thigh_r', 'r', 0.03, (0, 1, 0), 'foot_')
+    relax_hand('l', 0.35); relax_hand('r', 0.15)
 def region_low(pred):
     dg = bpy.context.evaluated_depsgraph_get(); e = BODY.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world
     pts = [W @ v.co for v in m.vertices]; e.to_mesh_clear()
@@ -210,6 +253,7 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
             if abs(heel - 0.012) < 0.006: break
             rot('thigh_' + s, X, -1.5 if heel < 0.012 else 1.5)
     settle('upperarm_r', 'r')
+    relax_hand('l', 0.3); relax_hand('r', 0.12)
 def bake(name, poser, frames=120, breathe=1.0):
     """把姿勢做成一段會輕微呼吸的動作，最低點貼齊地面（z=0）"""
     act = bpy.data.actions.new(name); A.animation_data_create(); A.animation_data.action = act
@@ -238,6 +282,31 @@ seat = [p for p in seat if abs(p.x) < 0.14 and p.y > pel.y - 0.05]
 info['sitSeatHeight'] = round(min(p.z for p in seat), 3); e.to_mesh_clear()
 A.animation_data.action = None; reset()
 
+# 站著、走路的動作原本是握拳：把手指的關鍵影格換成放鬆的手
+reset(); relax_hand('l', 0.28); relax_hand('r', 0.28)
+FQ = {pb.name: pb.rotation_quaternion.copy() for pb in PB if any(pb.name.startswith(f) for f in FINGERS + ('thumb',))}
+reset()
+from bpy_extras import anim_utils
+def act_fcurves(act):
+    if hasattr(act, 'fcurves'):
+        try: return list(act.fcurves)
+        except Exception: pass
+    out = []
+    for sl in act.slots:
+        cb = anim_utils.action_get_channelbag_for_slot(act, sl)
+        if cb: out += list(cb.fcurves)
+    return out
+for an in ('Idle', 'Walk'):
+    act = bpy.data.actions.get(an)
+    if not act: continue
+    n = 0
+    for fc in act_fcurves(act):
+        if not fc.data_path.endswith('rotation_quaternion') or '"' not in fc.data_path: continue
+        bn = fc.data_path.split('"')[1]
+        if bn in FQ:
+            for kp in fc.keyframe_points: kp.co.y = FQ[bn][fc.array_index]; kp.handle_left.y = kp.handle_right.y = kp.co.y
+            n += 1
+    print('RELAX', an, n)
 # 只留需要的動作：站著、走路、坐、躺、跌倒
 for a in list(bpy.data.actions):
     if a.name not in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'): bpy.data.actions.remove(a)
