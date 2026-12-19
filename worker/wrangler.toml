@@ -1,8 +1,13 @@
+# 每次推到 main，Cloudflare 會自動在 worker/ 目錄執行 npx wrangler deploy（Workers Builds）
 name = "smart-mech-lab"
 main = "worker.js"
 compatibility_date = "2025-06-01"
+workers_dev = true
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "smart-mech-lab"
-database_id = "local-dev"
+database_id = "3cb2720c-041e-44d7-9145-a8d9feac087a"
+
+# 系統管理員的密碼放在 Worker 的 secret：ADMIN_PASSWORD（不寫在這裡）

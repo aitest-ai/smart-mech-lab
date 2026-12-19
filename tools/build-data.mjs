@@ -10,8 +10,9 @@ for (const t of fs.readdirSync(new URL('content', root))) {
   const pub = cards.filter(c => c.pool !== 'exam').map(c => c.pool === 'deck' ? { id: c.id, pool: c.pool, img: c.img, vec: c.vec } : { id: c.id, pool: c.pool, truth: c.truth, img: c.img, vec: c.vec });
   fs.mkdirSync(new URL('public/data', root), { recursive: true });
   fs.writeFileSync(new URL(`public/data/${t}.json`, root), '[\n' + pub.map(c => JSON.stringify(c)).join(',\n') + '\n]\n');
-  const deck = Object.fromEntries(cards.filter(c => c.pool === 'deck').map(c => [c.id, { vec: c.vec }]));
-  const exam = cards.filter(c => c.pool === 'exam').map(c => ({ id: c.id, truth: c.truth, vec: c.vec }));
+  const r3 = v => v.map(x => Math.round(x * 1000) / 1000); // 伺服器端留三位小數就夠，部署的檔案比較小
+  const deck = Object.fromEntries(cards.filter(c => c.pool === 'deck').map(c => [c.id, { vec: r3(c.vec) }]));
+  const exam = cards.filter(c => c.pool === 'exam').map(c => ({ id: c.id, truth: c.truth, vec: r3(c.vec) }));
   fs.writeFileSync(new URL(`worker/data-${t}.js`, root), `// 由 tools/build-data.mjs 產生，請不要手動修改\nexport const deck = ${JSON.stringify(deck)};\nexport const exam = ${JSON.stringify(exam)};\n`);
   console.log(t, 'public', pub.length, 'exam', exam.length);
 }
