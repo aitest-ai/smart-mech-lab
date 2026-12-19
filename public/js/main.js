@@ -2,6 +2,7 @@
 import { api, token } from './api.js';
 import { RULES, TASKS, OUTCOME, ACT_NAME, compileProject, mission, cleanExamples, Brain } from './engine.js';
 import * as ED from './scratch.js';
+import { SCENES } from './scenes.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -65,11 +66,11 @@ function renderBest() {
 
 /* ---------- 分頁 ---------- */
 function showTab(t) {
-  S.tab = t; stop();
+  S.tab = t; if (busy) stop();
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === t);
   for (const id of ['teach', 'code', 'run']) $(id).hidden = id !== t;
   if (t === 'code') openEditor();
-  if (t === 'run') { checkReady(); applyLook(); }
+  if (t === 'run') { checkReady(); applyLook(); openStage(); }
   save();
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
@@ -130,69 +131,81 @@ $('resetCode').onclick = async () => {
   await openEditor(); projLoading = true; await ED.loadProject(STARTER); setTimeout(() => { projLoading = false; }, 600); dirtyProj = true; save(500); checkCode();
 };
 // 機甲換裝：照「當機甲換裝」裡的積木上色
+function lookOf() {
+  try { return new Brain(compileProject(currentProject()), 1).paint().look || {}; } catch (e) { return {}; }
+}
 function applyLook() {
-  let look = {};
-  try { look = new Brain(compileProject(currentProject()), 1).paint().look || {}; } catch (e) { look = {}; }
-  const set = (id, attr, v) => { if (v) $(id).setAttribute(attr, v); };
-  set('pBody', 'fill', look.body || '#2f8f8a'); set('pBase', 'fill', look.base || '#1f6b67'); set('pArm', 'fill', look.base || '#1f6b67');
-  set('eyeL', 'stroke', look.eyes || '#7ff3e6'); set('eyeR', 'stroke', look.eyes || '#7ff3e6'); set('pBadge', 'fill', look.badge || '#f6c453');
+  const look = lookOf();
   $('botName').textContent = look.name ? `機甲：${look.name}` : '';
+  if (STAGE) STAGE.setLook(look);
+}
+
+/* ---------- 3D 舞台：第一次出任務時才載入 ---------- */
+let STAGE = null, stageLoading = null;
+function openStage() {
+  if (STAGE || stageLoading) return stageLoading;
+  stageLoading = import('./stage3d.js').then(m => m.createStage($('view'))).then(st => { STAGE = st; $('viewMsg').remove(); applyLook(); return st; })
+    .catch(e => { console.warn(e); $('viewMsg').textContent = '這台電腦打不開 3D 畫面，任務還是可以照常進行。'; return null; });
+  return stageLoading;
 }
 
 /* ---------- 3 出任務 ---------- */
-let timer = null, speed = 1500, busy = false;
+let busy = false, fast = false, runId = 0;
 function checkReady() {
   const ok = Object.values(ex()).filter(a => a.length).length >= 2;
   $('need').textContent = ok ? '' : '先回到「教機甲」，至少教會機甲兩類東西。';
   $('goPractice').disabled = $('goExam').disabled = !ok || busy;
   return ok;
 }
-function stop() { clearTimeout(timer); timer = null; $('fast').hidden = true; }
-const bot = x => { $('bot').style.transform = `translateX(${x}px)`; };
-const eyes = sad => { const d = sad ? ['M74 120q5 8 10 0', 'M96 120q5 8 10 0'] : ['M74 124q5-8 10 0', 'M96 124q5-8 10 0']; $('eyeL').setAttribute('d', d[0]); $('eyeR').setAttribute('d', d[1]); };
+function stop() { runId++; busy = false; $('fast').hidden = true; checkReady(); }
 const clock = h => `${h < 12 ? '早上' : h === 12 ? '中午' : '下午'} ${h > 12 ? h - 12 : h} 點`;
 const pts = n => `${n > 0 ? '+' : ''}${n}`;
 
 async function start(kind) {
   if (!checkReady() || busy) return;
-  stop(); speed = 1500; S.runs++; applyLook();
-  const proj = currentProject();
+  busy = true; fast = false; S.runs++; checkReady(); $('need').textContent = '';
+  const my = ++runId, proj = currentProject();
   let res;
   if (kind === 'exam') {
-    busy = true; checkReady(); $('need').textContent = '';
     if (saveT || dirtyProj) await saveNow();
     try { res = await api('exam', { task: TASK.id, project: proj, ex: ex() }); }
     catch (e) { busy = false; checkReady(); $('need').textContent = e.message; return; }
-    busy = false; checkReady();
     const b = BEST[TASK.id] || { task: TASK.id, best: 0, n: 0 }; b.best = Math.max(b.best, res.score); b.n++; BEST[TASK.id] = b;
   } else {
-    let ir; try { ir = compileProject(proj); } catch (e) { $('need').textContent = '程式讀不出來，請到「編程式」看一下。'; return; }
+    let ir; try { ir = compileProject(proj); } catch (e) { busy = false; checkReady(); $('need').textContent = '程式讀不出來，請到「編程式」看一下。'; return; }
     res = mission(TASK, ir, ex(), cards.filter(c => c.pool === 'practice'), byId, S.runs * 7919);
     api('version', { kind: 'test', project: proj, stats: ir.stats, result: { task: TASK.id, score: res.score, count: res.count, ex: ex() } }).catch(() => {});
   }
   save();
-  $('report').innerHTML = ''; $('stage').hidden = false; $('cam').hidden = false; $('fast').hidden = false; $('live').textContent = '0 分'; bot(0); eyes(false);
+  $('report').innerHTML = ''; $('stage').hidden = false; $('cam').hidden = true; $('say').textContent = '出發！'; $('fast').hidden = false; $('live').textContent = '0 分'; $('clock').textContent = '';
   $('camImg').hidden = kind === 'exam'; $('camBlind').hidden = kind !== 'exam';
-  let i = 0, score = 0;
-  const step = () => {
-    if (i >= res.events.length) { stop(); bot(0); eyes(false); $('say').textContent = '任務結束'; $('cam').hidden = true; report(kind, res); if (kind === 'exam') renderBest(); return; }
-    const ev = res.events[i];
+  const st = await openStage(); if (my !== runId) return;
+  if (st) { applyLook(); st.reset(); }
+  let score = 0;
+  for (let i = 0; i < res.events.length; i++) {
+    if (my !== runId) return;
+    const ev = res.events[i], sc = SCENES[TASK.id](ev.hour);
     $('clock').textContent = `${clock(ev.hour)}　第 ${i + 1} / ${res.events.length} 個狀況`;
-    if (kind !== 'exam') $('camImg').src = byId[ev.id].img;
-    bot(300); eyes(false);
-    $('say').innerHTML = `我看到：${ev.label ? TASK.classes[ev.label] : '不知道'}<small>信心 ${ev.conf}</small>`;
-    timer = setTimeout(() => {
-      score += ev.pts; eyes(ev.pts < 0);
+    $('cam').hidden = true; $('say').textContent = sc.where;
+    const see = () => {
+      $('cam').hidden = false; if (kind !== 'exam') $('camImg').src = byId[ev.id].img;
+      $('say').innerHTML = `我看到：${ev.label ? TASK.classes[ev.label] : '不知道'}<small>信心 ${ev.conf}</small>`;
+    };
+    const act = () => {
+      score += ev.pts; $('live').textContent = `${score} 分`;
       $('say').innerHTML = `${esc(ev.say || ACT_NAME[ev.act])}<small><span class="chip ${ev.out}">${OUTCOME[ev.out]}　${pts(ev.pts)}</span></small>`;
-      $('live').textContent = `${score} 分`;
-      timer = setTimeout(() => { bot(0); i++; timer = setTimeout(step, speed * .3); }, speed * .7);
-    }, speed * .6);
-  };
-  step();
+    };
+    if (st) await st.playEvent({ ...sc, act: ev.act, out: ev.out }, { fast, onSee: see, onAct: act });
+    else { see(); await new Promise(r => setTimeout(r, fast ? 60 : 900)); act(); await new Promise(r => setTimeout(r, fast ? 60 : 900)); }
+  }
+  if (my !== runId) return;
+  $('fast').hidden = true; $('cam').hidden = true; $('say').textContent = '任務結束';
+  if (st) st.home(true);
+  busy = false; checkReady(); report(kind, res); if (kind === 'exam') renderBest();
 }
 $('goPractice').onclick = () => start('practice');
 $('goExam').onclick = () => start('exam');
-$('fast').onclick = () => { speed = 120; };
+$('fast').onclick = () => { fast = true; $('fast').hidden = true; };
 
 function report(kind, res) {
   const box = $('report'); box.innerHTML = '';

@@ -1,0 +1,13 @@
+{
+ "sitSeatHeight": 0.381,
+ "height_before": 1.6,
+ "height_after": 1.488,
+ "actions": [
+  "Idle",
+  "Walk",
+  "Sit",
+  "Lie",
+  "Fallen",
+  "FallenSit"
+ ]
+}

@@ -36,7 +36,7 @@ chain(hEvent, [iff]);
 // 當機甲換裝
 const hPaint = B('mech_whenPaint', { top: true, x: 420, y: 40 });
 const c1 = B('mech_setColor'), c2 = B('mech_setColor');
-[[c1, '機身', '#2f8f8a'], [c2, '眼睛', '#7ff3e6']].forEach(([k, p, c]) => { blocks[k].fields.PART = [p, null]; blocks[k].inputs.COLOR = [1, [9, c]]; });
+[[c1, '機身', '#f4f1ea'], [c2, '眼睛', '#7ff3e6']].forEach(([k, p, c]) => { blocks[k].fields.PART = [p, null]; blocks[k].inputs.COLOR = [1, [9, c]]; });
 chain(hPaint, [c1, c2]);
 
 const BLANK = { name: '空白', bitmapResolution: 1, dataFormat: 'svg', assetId: 'cd21514d0531fdffb22204e0ec5ed84a', md5ext: 'cd21514d0531fdffb22204e0ec5ed84a.svg', rotationCenterX: 240, rotationCenterY: 180 };

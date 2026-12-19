@@ -1,0 +1,258 @@
+# 阿嬤角色：從 3dcodeverse-lab 的 taiwan-oldman-review 0.3.0（MakeHuman CC0 長者）改成女性長者。
+# 用法：python3 grandma.py  → out/grandma.blend、out/grandma.glb、out/grandma.json
+# 素材：MakeHuman / MPFB2 的 CC0 體型目標（universal 與 asian、female-old 對 male-old 的差）。
+import bpy, bmesh, math, json, os, random
+import numpy as np
+from mathutils import Vector, Matrix, Quaternion
+from scipy.spatial import cKDTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
+bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, 'src/taiwan-oldman-review.blend'))
+sc = bpy.context.scene
+A = bpy.data.objects['RootRig_oldman']
+BODY = bpy.data.objects['TrueMPFBBody_oldman']
+
+# ---------- 1. 拿掉帽子、手機、燈光、相機 ----------
+for o in list(bpy.data.objects):
+    if o.name.startswith('V27_oldman_') or o.type in ('LIGHT', 'CAMERA'):
+        bpy.data.objects.remove(o, do_unlink=True)
+A.data.pose_position = 'REST'; bpy.context.view_layer.update()
+
+# ---------- 2. 身體改成女性長者 ----------
+dl_mh = np.load(os.path.join(HERE, 'delta_female.npy'))           # MakeHuman 座標（Y 朝上，單位 dm）
+delta = np.stack([dl_mh[:, 0], -dl_mh[:, 2], dl_mh[:, 1]], 1) * 0.1  # Blender：Z 朝上，單位 m
+def coords(me):
+    a = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', a); return a.reshape(-1, 3)
+def add_all_keys(me, d):
+    """把位移加到 basis 和每一個 shape key（表情鍵存的是絕對座標）"""
+    if me.shape_keys:
+        for kb in me.shape_keys.key_blocks:
+            a = np.zeros(len(kb.data) * 3); kb.data.foreach_get('co', a); kb.data.foreach_set('co', (a.reshape(-1, 3) + d).ravel())
+    a = coords(me); me.vertices.foreach_set('co', (a + d).ravel()); me.update()
+body0 = coords(BODY.data)
+assert len(body0) == 13380, len(body0)
+h0 = body0[:, 2].max() - body0[:, 2].min()
+tree = cKDTree(body0)
+
+# 其他依附在身上的網格：用最近的身體頂點平均位移來跟著變形；眼睛、牙齒、舌頭整塊平移
+deps = {}
+for o in bpy.data.objects:
+    if o.type != 'MESH' or o == BODY: continue
+    c = coords(o.data)
+    if any(k in o.name for k in ('high-poly', 'teeth', 'tongue')):
+        _, idx = tree.query(c.mean(0), k=24); deps[o.name] = np.repeat(delta[idx].mean(0)[None], len(c), 0)
+    else:
+        dist, idx = tree.query(c, k=8); w = 1 / (dist + 1e-4); w /= w.sum(1, keepdims=True)
+        deps[o.name] = (delta[idx] * w[..., None]).sum(1)
+add_all_keys(BODY.data, delta)
+for n, d in deps.items(): add_all_keys(bpy.data.objects[n].data, d)
+body1 = coords(BODY.data)
+h1 = body1[:, 2].max() - body1[:, 2].min()
+# 腳底貼地：整體下移讓最低點維持 0
+dz = body0[:, 2].min() - body1[:, 2].min()
+
+# 骨頭的位置也跟著身體移動（關節附近頂點的平均位移）
+bpy.context.view_layer.objects.active = A; A.select_set(True)
+bpy.ops.object.mode_set(mode='EDIT')
+for eb in A.data.edit_bones:
+    for end in ('head', 'tail'):
+        p = np.array(getattr(eb, end)); _, idx = tree.query(p, k=30)
+        setattr(eb, end, Vector(p + delta[idx].mean(0)))
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---------- 3. 衣服、頭髮、拖鞋 ----------
+def mat(name, rgb, rough=0.7, img=None):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    bs = m.node_tree.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = rough
+    if img:
+        tx = m.node_tree.nodes.new('ShaderNodeTexImage'); tx.image = img
+        m.node_tree.links.new(tx.outputs['Color'], bs.inputs['Base Color'])
+    else: bs.inputs['Base Color'].default_value = (*rgb, 1)
+    return m
+def floral(size=1024):
+    """阿嬤的碎花上衣：深紫紅底、米白小花、綠葉（cairo 畫，可無縫拼接）"""
+    import cairocffi as cairo
+    s = cairo.ImageSurface(cairo.FORMAT_RGB24, size, size); c = cairo.Context(s)
+    c.set_source_rgb(0.42, 0.13, 0.22); c.paint()
+    R = random.Random(7); step = size / 8
+    for gy in range(8):
+        for gx in range(8):
+            x = gx * step + (step / 2 if gy % 2 else 0) + R.uniform(-10, 10); y = gy * step + R.uniform(-10, 10)
+            for ox in (-size, 0, size):
+                for oy in (-size, 0, size):
+                    X, Y = x + ox, y + oy
+                    if not (-60 < X < size + 60 and -60 < Y < size + 60): continue
+                    for k in range(2):
+                        a = R.uniform(0, 6.28); c.save(); c.translate(X + 26 * math.cos(a), Y + 26 * math.sin(a)); c.rotate(a); c.scale(14, 6)
+                        c.arc(0, 0, 1, 0, 6.283); c.restore(); c.set_source_rgb(0.30, 0.46, 0.30); c.fill()
+                    for k in range(5):
+                        a = k * 1.2566; c.save(); c.translate(X + 12 * math.cos(a), Y + 12 * math.sin(a)); c.scale(11, 11)
+                        c.arc(0, 0, 1, 0, 6.283); c.restore(); c.set_source_rgb(0.96, 0.91, 0.82); c.fill()
+                    c.arc(X, Y, 6, 0, 6.283); c.set_source_rgb(0.93, 0.70, 0.25); c.fill()
+    p = os.path.join(OUT, 'grandma_blouse.png'); s.write_to_png(p)
+    img = bpy.data.images.load(p); img.pack(); return img
+shirt = next(o for o in bpy.data.objects if 'basic_tuc' in o.name)
+pants = next(o for o in bpy.data.objects if 'wool_pants' in o.name)
+hair = bpy.data.objects['HairFitted_oldman']
+shoes = next(o for o in bpy.data.objects if 'shoes03' in o.name)
+shirt.data.materials.clear(); shirt.data.materials.append(mat('Grandma_Blouse', None, 0.8, floral()))
+# 碎花縮小一點：把衣服的 UV 放大 3.4 倍（貼圖是無縫的）
+for l in shirt.data.uv_layers.active.data: l.uv = l.uv * 3.4
+pants.data.materials.clear(); pants.data.materials.append(mat('Grandma_Pants', (0.035, 0.038, 0.055), 0.85))
+
+# 頭髮：灰白短燙髮，從頭頂往外略為蓬鬆
+hc = Vector(coords(hair.data).mean(0))
+for kb in ([*hair.data.shape_keys.key_blocks] if hair.data.shape_keys else []):
+    for v in kb.data: v.co = hc + (v.co - hc) * Vector((1.07, 1.06, 1.05))
+for v in hair.data.vertices: v.co = hc + (v.co - hc) * Vector((1.07, 1.06, 1.05))
+hm = hair.material_slots[0].material
+try: hm.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.65
+except Exception: pass
+
+# 老花眼鏡：細金屬圓框，掛在頭骨
+def glasses():
+    bm = bmesh.new()
+    head = A.data.bones['head']; hz = head.head_local.z
+    eyes = bpy.data.objects[next(n for n in deps if 'high-poly' in n)]
+    ec = Vector(coords(eyes.data).mean(0)); ex = abs(coords(eyes.data)[:, 0]).max() * 0.55
+    for sx in (-1, 1):
+        r = bmesh.ops.create_circle(bm, cap_ends=False, radius=0.021, segments=28)
+        for v in r['verts']: v.co = Vector((v.co.x + sx * ex, ec.y - 0.016, ec.z + v.co.y))
+    bridge = [bm.verts.new((-ex + 0.021, ec.y - 0.016, ec.z + 0.004)), bm.verts.new((ex - 0.021, ec.y - 0.016, ec.z + 0.004))]
+    bm.edges.new(bridge)
+    for sx in (-1, 1):
+        a = bm.verts.new((sx * (ex + 0.021), ec.y - 0.016, ec.z + 0.006)); b = bm.verts.new((sx * (ex + 0.03), ec.y + 0.07, ec.z + 0.01)); bm.edges.new((a, b))
+    me = bpy.data.meshes.new('Grandma_Glasses'); bm.to_mesh(me)
+    o = bpy.data.objects.new('Grandma_Glasses', me); sc.collection.objects.link(o)
+    sk = o.modifiers.new('skin', 'SKIN')
+    for v in o.data.skin_vertices[0].data: v.radius = (0.0012, 0.0012)
+    o.data.materials.append(mat('Glasses_Gold', (0.75, 0.62, 0.38), 0.3))
+    bpy.context.view_layer.objects.active = o
+    with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier='skin')
+    o.parent = A; o.parent_type = 'BONE'; o.parent_bone = 'head'
+    o.matrix_parent_inverse = (A.matrix_world @ Matrix.Translation(A.data.bones['head'].tail_local)).inverted()
+    return o
+glasses()
+
+# ---------- 4. 姿勢與動作 ----------
+A.data.pose_position = 'POSE'
+bpy.context.view_layer.objects.active = A
+PB = A.pose.bones
+def reset():
+    for pb in PB: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
+def rot(name, axis, deg, about='head'):
+    """以骨架座標的軸（X 向左、Y 向後、Z 向上）轉動一根骨頭，子骨頭一起動"""
+    pb = PB[name]; M = pb.matrix.copy(); p = M.to_translation() if about == 'head' else about
+    R = Matrix.Rotation(math.radians(deg), 4, Vector(axis).normalized())
+    pb.matrix = Matrix.Translation(p) @ R @ Matrix.Translation(-p) @ M
+    bpy.context.view_layer.update()
+def move(name, d):
+    pb = PB[name]; M = pb.matrix.copy(); M.translation += Vector(d); pb.matrix = M; bpy.context.view_layer.update()
+def lowest():
+    dg = bpy.context.evaluated_depsgraph_get(); z = 9
+    for o in (BODY, shoes, pants):
+        e = o.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world
+        z = min(z, min((W @ v.co).z for v in m.vertices)); e.to_mesh_clear()
+    return z
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+# 符號：四肢朝下的骨頭繞 X 轉負角度＝往前抬；脊椎繞 X 轉正角度＝往前彎
+def stoop(k=1.0):  # 長者的姿勢：微駝背、頭往前
+    rot('spine_02', X, 5 * k); rot('spine_03', X, 5 * k); rot('neck_01', X, 5 * k); rot('head', X, -6 * k)
+def pose_sit():  # 坐在椅子或沙發上，手放在大腿上
+    reset(); stoop(0.6)
+    for s, sx in (('l', 1), ('r', -1)):
+        rot('thigh_' + s, X, -86); rot('calf_' + s, X, 88); rot('thigh_' + s, Y, sx * 4)
+        rot('upperarm_' + s, X, -22); rot('lowerarm_' + s, X, -48); rot('upperarm_' + s, Y, sx * 8)
+def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手放身側
+    reset(); p = PB['pelvis'].matrix.to_translation()
+    rot('pelvis', X, -90, about=p)
+    for s, sx in (('l', 1), ('r', -1)):
+        rot('thigh_' + s, X, -14); rot('calf_' + s, X, 26); rot('upperarm_' + s, Y, sx * 10); rot('lowerarm_' + s, X, -20)
+    rot('head', X, -8)
+def hand_low(side, part='hand_'):
+    """手掌（或腳掌）附近頂點的最低高度（相對於目前的最低點）"""
+    h = A.matrix_world @ PB[part + side].head
+    return region_low(lambda p: (p - h).length < 0.12) - lowest()
+def settle(bone, side, target=0.015, axis=(1, 0, 0), part='hand_'):
+    """轉動上臂（或大腿）讓手掌（或腳掌）剛好碰到地面"""
+    for _ in range(40):
+        d = hand_low(side, part) - target
+        if abs(d) < 0.008: break
+        rot(bone, axis, 2); d2 = hand_low(side, part) - target
+        if abs(d2) > abs(d): rot(bone, axis, -4)
+def pose_fallen():  # 跌倒在地上：側躺、膝蓋彎、一隻手往前伸（先擺四肢，最後整個人倒向側邊）
+    reset()
+    rot('thigh_l', X, -45); rot('calf_l', X, 70); rot('thigh_r', X, -20); rot('calf_r', X, 35)
+    rot('upperarm_r', X, -80); rot('lowerarm_r', X, -15); rot('upperarm_l', X, -40); rot('lowerarm_l', X, -70)
+    rot('spine_03', X, 10); rot('head', X, -10)
+    p = PB['pelvis'].matrix.to_translation(); rot('pelvis', Y, 88, about=p)
+    settle('upperarm_r', 'r'); settle('thigh_r', 'r', 0.03, (0, 1, 0), 'foot_')
+def region_low(pred):
+    dg = bpy.context.evaluated_depsgraph_get(); e = BODY.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world
+    pts = [W @ v.co for v in m.vertices]; e.to_mesh_clear()
+    sel = [p.z for p in pts if pred(p)]; return min(sel) if sel else 9
+def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手撐地、一手扶膝蓋
+    reset()
+    for s, sx in (('l', 1), ('r', -1)):
+        rot('thigh_' + s, X, -80); rot('calf_' + s, X, 14 if s == 'l' else 38); rot('thigh_' + s, Y, sx * 10)
+    rot('spine_01', X, -10); rot('spine_03', X, 8); rot('head', X, 6)
+    rot('upperarm_r', X, 30); rot('upperarm_r', Y, -20); rot('lowerarm_r', X, 8)
+    rot('upperarm_l', X, -38); rot('lowerarm_l', X, -30)
+    pel = PB['pelvis'].matrix.to_translation()
+    butt = lambda p: p.y > pel.y - 0.02 and abs(p.x) < 0.2
+    move('pelvis', (0, 0, -region_low(butt) + 0.01))
+    # 讓腳跟碰到地板：調整大腿抬起的角度
+    for s in ('l', 'r'):
+        for _ in range(30):
+            heel = region_low(lambda p, s=s: (p.x > 0) == (s == 'l') and p.y < pel.y - 0.45)
+            if abs(heel - 0.012) < 0.006: break
+            rot('thigh_' + s, X, -1.5 if heel < 0.012 else 1.5)
+    settle('upperarm_r', 'r')
+def bake(name, poser, frames=120, breathe=1.0):
+    """把姿勢做成一段會輕微呼吸的動作，最低點貼齊地面（z=0）"""
+    act = bpy.data.actions.new(name); A.animation_data_create(); A.animation_data.action = act
+    poser(); base_z = lowest()
+    move('pelvis', (0, 0, -base_z))
+    snap = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy()) for pb in PB}
+    for f in (0, frames // 2, frames):
+        for pb in PB:
+            pb.location, pb.rotation_quaternion = snap[pb.name][0].copy(), snap[pb.name][1].copy()
+        if f == frames // 2 and breathe:
+            pb = PB['spine_03']; pb.rotation_quaternion = pb.rotation_quaternion @ Quaternion((1, 0, 0), math.radians(-1.6 * breathe))
+        for pb in PB:
+            pb.keyframe_insert('location', frame=f); pb.keyframe_insert('rotation_quaternion', frame=f)
+    A.animation_data.action = None
+    return act
+info = {}
+acts = {}
+for nm, fn in (('Sit', pose_sit), ('Lie', pose_lie), ('Fallen', pose_fallen), ('FallenSit', pose_fallen_sit)):
+    acts[nm] = bake(nm, fn)
+# 坐姿時臀部的高度（網頁用來對齊椅子）
+A.animation_data.action = acts['Sit']; sc.frame_set(0)
+dg = bpy.context.evaluated_depsgraph_get(); e = BODY.evaluated_get(dg); m = e.to_mesh()
+pel = A.matrix_world @ PB['pelvis'].head
+seat = [(e.matrix_world @ v.co) for v in m.vertices]
+seat = [p for p in seat if abs(p.x) < 0.14 and p.y > pel.y - 0.05]
+info['sitSeatHeight'] = round(min(p.z for p in seat), 3); e.to_mesh_clear()
+A.animation_data.action = None; reset()
+
+# 只留需要的動作：站著、走路、坐、躺、跌倒
+for a in list(bpy.data.actions):
+    if a.name not in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'): bpy.data.actions.remove(a)
+ad = A.animation_data
+for t in list(ad.nla_tracks): ad.nla_tracks.remove(t)
+for nm in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'):
+    act = bpy.data.actions[nm]; t = ad.nla_tracks.new(); t.name = nm
+    s = t.strips.new(nm, int(act.frame_range[0]), act); t.mute = True
+ad.action = None
+for o in bpy.data.objects: o.name = o.name.replace('oldman', 'grandma').replace('OpenSourceCloth_', 'Cloth_')
+A.name = 'Grandma_Rig'
+
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'grandma.blend'), compress=True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'grandma.glb'), export_format='GLB', export_yup=True, export_apply=False,
+    export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_morph=False, export_image_format='JPEG', export_jpeg_quality=85)
+info.update(height_before=round(h0 * A.scale.z, 3), height_after=round(h1 * A.scale.z, 3), actions=['Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'])
+json.dump(info, open(os.path.join(OUT, 'grandma.json'), 'w'), ensure_ascii=False, indent=1)
+print('GRANDMA', info, 'dz', dz)
