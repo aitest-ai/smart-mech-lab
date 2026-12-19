@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智慧機甲研究所：吃藥時間（原型）</title>
+<meta name="claude:search" content="智慧機甲研究所的玩法原型，題目是吃藥時間。學生從圖卡裡挑範例教居家機甲分辨藥盒、零食罐和其他東西，再排出如果…就…的規則，讓機甲在練習場和檢定裡出任務，最後看任務報告找出認錯的原因。暖色居家風格的單頁教學小遊戲，類似 Teachable Machine 加上積木程式。">
+<style>
+:root{--bg:#f5efe3;--card:#fffaf0;--ink:#2b2a27;--mute:#7a7468;--line:#e0d6c2;--teal:#2f8f8a;--teal2:#1f6b67;--pill:#3b7dd8;--snack:#e0703a;--other:#7c6bb0;--good:#2e9b5b;--warn:#d99a1c;--bad:#cf4436;--block:#f0a93b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0}h2{font-size:18px;margin:0 0 4px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.sub{color:var(--mute);font-size:14px}
+.tabs{display:flex;gap:8px}
+.tab{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;font-weight:700}
+.tab b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--line);margin-right:6px;font-size:14px}
+.tab.on{border-color:var(--teal);background:var(--teal);color:#fff}.tab.on b{background:#fff;color:var(--teal2)}
+</style>
+<header>
+  <div><h1>吃藥時間</h1><div class="sub">智慧機甲研究所　題目 1</div></div>
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-tab="teach"><b>1</b>教機甲</button>
+    <button class="tab" data-tab="code"><b>2</b>編程式</button>
+    <button class="tab" data-tab="run"><b>3</b>出任務</button>
+  </nav>
+</header>
+
+<style>
+.bins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bin{border:3px solid var(--line);border-radius:14px;background:#fff;padding:10px;text-align:left;min-height:118px}
+.bin.on{border-color:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent)}
+.bin .name{font-weight:800;color:var(--c)}.bin .cnt{float:right;color:var(--mute);font-size:14px}
+.thumbs{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.thumbs img{width:40px;height:40px;border-radius:6px;display:block}
+.deck{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-top:14px}
+.pick{position:relative;border:0;padding:0;border-radius:12px;overflow:hidden;background:none;outline:3px solid transparent;transition:transform .12s}
+.pick img{width:100%;display:block;aspect-ratio:1}
+.pick:hover{transform:translateY(-2px)}
+.pick.used{outline-color:var(--c)}
+.pick .tag{position:absolute;left:0;right:0;bottom:0;background:var(--c);color:#fff;font-size:13px;font-weight:700;text-align:center;padding:1px 0}
+.pick.shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (max-width:560px){.bins{gap:6px}.bin{padding:8px;min-height:104px}.thumbs img{width:30px;height:30px}}
+</style>
+<section class="panel" id="teach">
+  <h2>挑範例教機甲</h2>
+  <p class="hint">先點一個籃子，再點圖卡放進去。每個籃子最多 6 張，再點一次圖卡可以拿出來。</p>
+  <div class="bins" id="bins"></div>
+  <div class="deck" id="deck"></div>
+</section>
+
+<style>
+.hat{display:inline-block;background:var(--block);color:#3a2500;font-weight:800;padding:8px 18px;border-radius:18px 18px 6px 6px}
+.rule{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#ffd98f;border:2px solid #e2a12c;border-radius:10px;padding:10px;margin-top:6px}
+.rule.else{background:#ffe9bf}
+.rule select,.rule input{border:2px solid #c98b1c;border-radius:8px;background:#fff;padding:4px 8px}
+.rule input{width:72px}
+.rule .act{background:#d8f0ee;border-color:var(--teal)}
+.rule .kw{font-weight:800}
+.rule .ops{margin-left:auto;display:flex;gap:4px}
+.rule .ops button{border:2px solid #c98b1c;background:#fff;border-radius:8px;width:34px;height:34px;font-weight:800}
+.add{margin-top:10px;border:2px dashed var(--teal);background:none;color:var(--teal2);font-weight:700;border-radius:10px;padding:8px 16px}
+</style>
+<section class="panel" id="code" hidden>
+  <h2>決定機甲怎麼做</h2>
+  <p class="hint">機甲每次發現狀況，會由上往下看規則，第一條成立的就照做。</p>
+  <div class="hat">當機甲發現狀況</div>
+  <div id="rules"></div>
+  <button class="add" id="addRule">＋ 新增一條規則</button>
+</section>
+
+<style>
+.go{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{border:0;border-radius:12px;padding:10px 20px;font-weight:800;background:var(--teal);color:#fff}
+.btn.alt{background:#fff;color:var(--teal2);border:2px solid var(--teal)}
+.btn:disabled{opacity:.45;cursor:default}
+.need{color:var(--bad);font-weight:700}
+.stage{position:relative;margin-top:14px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#fbf3e2}
+.stage svg{display:block;width:100%;height:auto}
+#bot{transition:transform .5s ease-in-out}
+.hud{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.cam{flex:none;width:26%;max-width:150px;border:4px solid #2b2a27;border-radius:10px;overflow:hidden;background:#2b2a27;color:#fff;font-size:12px;text-align:center}
+.cam img{display:block;width:100%;aspect-ratio:1}
+.say{max-width:58%;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:8px 12px;font-weight:700}
+.say small{display:block;font-weight:400;color:var(--mute)}
+@media (max-width:560px){.hud{position:static;padding:10px;background:#fff;border-bottom:1px solid var(--line)}.cam{width:84px}.say{max-width:none;flex:1}}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#fff;border-top:1px solid var(--line);font-weight:700}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;color:#fff;font-weight:700;font-size:14px;background:var(--mute)}
+.chip.right{background:var(--good)}.chip.ask{background:var(--pill)}.chip.askOver,.chip.fuss{background:var(--warn)}.chip.miss,.chip.harm{background:var(--bad)}
+.score{font-size:40px;font-weight:900;line-height:1}.score small{font-size:16px;font-weight:700;color:var(--mute)}
+.sum{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:16px}
+.counts{display:flex;flex-wrap:wrap;gap:6px}
+.ev{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.ev img.big{width:72px;height:72px;border-radius:10px}
+.ev .near{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.ev .near span{display:inline-flex;flex-direction:column;align-items:center}.ev .near img{width:38px;height:38px;border-radius:6px}
+</style>
+<section class="panel" id="run" hidden>
+  <h2>讓機甲出任務</h2>
+  <p class="hint">練習場會告訴你每一次的結果。檢定滿 70 分過關，只看得到總成績。</p>
+  <div class="go">
+    <button class="btn" id="goPractice">練習場</button>
+    <button class="btn alt" id="goExam">檢定</button>
+    <button class="btn alt" id="fast" hidden>快轉</button>
+    <span class="need" id="need"></span>
+  </div>
+  <div class="stage" id="stage" hidden>
+    <div class="hud">
+      <div class="cam" id="cam"><img alt="機甲鏡頭看到的東西" id="camImg"><div>機甲的鏡頭</div></div>
+      <div class="say" id="say"></div>
+    </div>
+    <svg viewBox="0 0 640 280" role="img" aria-label="機甲在客廳出任務">
+      <rect width="640" height="210" fill="#fbf3e2"/><rect y="210" width="640" height="70" fill="#c99a63"/><rect y="210" width="640" height="5" fill="#a97b45"/>
+      <rect x="250" y="34" width="120" height="86" rx="6" fill="#bfe3f0" stroke="#8a6a3c" stroke-width="6"/><path d="M310 34v86M250 77h120" stroke="#8a6a3c" stroke-width="4"/>
+      <g><rect x="430" y="150" width="170" height="14" rx="4" fill="#8a5a2b"/><rect x="444" y="164" width="12" height="52" fill="#74491f"/><rect x="574" y="164" width="12" height="52" fill="#74491f"/></g>
+      <rect id="item" x="490" y="126" width="50" height="24" rx="5" fill="#e9eef3" stroke="#8795a3" stroke-width="2"/>
+      <g id="bot" style="transform:translateX(0px)">
+        <ellipse cx="90" cy="218" rx="46" ry="6" fill="#00000022"/>
+        <circle cx="66" cy="204" r="12" fill="#2b2a27"/><circle cx="114" cy="204" r="12" fill="#2b2a27"/><circle cx="66" cy="204" r="4" fill="#9aa"/><circle cx="114" cy="204" r="4" fill="#9aa"/>
+        <rect x="50" y="176" width="80" height="24" rx="10" fill="#1f6b67"/>
+        <rect x="56" y="96" width="68" height="88" rx="26" fill="#2f8f8a"/>
+        <rect x="64" y="106" width="52" height="34" rx="12" fill="#12302f"/>
+        <path id="eyeL" d="M74 124q5-8 10 0" stroke="#7ff3e6" stroke-width="4" fill="none" stroke-linecap="round"/><path id="eyeR" d="M96 124q5-8 10 0" stroke="#7ff3e6" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <rect x="118" y="146" width="34" height="9" rx="4" fill="#1f6b67"/><rect x="146" y="140" width="34" height="6" rx="3" fill="#d9d2c2"/>
+        <circle cx="90" cy="160" r="7" fill="#f6c453"/>
+      </g>
+    </svg>
+    <div class="bar"><span id="clock"></span><span id="live">0 分</span></div>
+  </div>
+  <div id="report"></div>
+</section>
+
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

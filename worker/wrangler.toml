@@ -1,0 +1,8 @@
+name = "smart-mech-lab"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "smart-mech-lab"
+database_id = "local-dev"

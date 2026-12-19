@@ -1,0 +1,576 @@
+[
+{
+"id": "d01",
+"pool": "deck",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d02",
+"pool": "deck",
+"kind": "jar",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d03",
+"pool": "deck",
+"kind": "mug",
+"bg": "wood",
+"truth": "other"
+},
+{
+"id": "d04",
+"pool": "deck",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d05",
+"pool": "deck",
+"kind": "tin",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d06",
+"pool": "deck",
+"kind": "remote",
+"bg": "wood",
+"truth": "other"
+},
+{
+"id": "d07",
+"pool": "deck",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d08",
+"pool": "deck",
+"kind": "jar",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d09",
+"pool": "deck",
+"kind": "glasses",
+"bg": "white",
+"truth": "other"
+},
+{
+"id": "d10",
+"pool": "deck",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d11",
+"pool": "deck",
+"kind": "bag",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d12",
+"pool": "deck",
+"kind": "keys",
+"bg": "wood",
+"truth": "other"
+},
+{
+"id": "d13",
+"pool": "deck",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d14",
+"pool": "deck",
+"kind": "tin",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d15",
+"pool": "deck",
+"kind": "mug",
+"bg": "floral",
+"truth": "other"
+},
+{
+"id": "d16",
+"pool": "deck",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d17",
+"pool": "deck",
+"kind": "jar",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d18",
+"pool": "deck",
+"kind": "remote",
+"bg": "white",
+"truth": "other"
+},
+{
+"id": "d19",
+"pool": "deck",
+"kind": "organizer",
+"bg": "wood",
+"truth": "pill"
+},
+{
+"id": "d20",
+"pool": "deck",
+"kind": "jar",
+"bg": "checker",
+"truth": "snack"
+},
+{
+"id": "d21",
+"pool": "deck",
+"kind": "glasses",
+"bg": "checker",
+"truth": "other"
+},
+{
+"id": "d22",
+"pool": "deck",
+"kind": "bottle",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d23",
+"pool": "deck",
+"kind": "tin",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "d24",
+"pool": "deck",
+"kind": "keys",
+"bg": "dark",
+"truth": "other"
+},
+{
+"id": "d25",
+"pool": "deck",
+"kind": "blister",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d26",
+"pool": "deck",
+"kind": "bag",
+"bg": "wood",
+"truth": "snack"
+},
+{
+"id": "d27",
+"pool": "deck",
+"kind": "mug",
+"bg": "white",
+"truth": "other"
+},
+{
+"id": "d28",
+"pool": "deck",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "d29",
+"pool": "deck",
+"kind": "candybox",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d30",
+"pool": "deck",
+"kind": "remote",
+"bg": "floral",
+"truth": "other"
+},
+{
+"id": "d31",
+"pool": "deck",
+"kind": "bottle",
+"bg": "floral",
+"truth": "pill"
+},
+{
+"id": "d32",
+"pool": "deck",
+"kind": "jar",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "d33",
+"pool": "deck",
+"kind": "glasses",
+"bg": "wood",
+"truth": "other"
+},
+{
+"id": "d34",
+"pool": "deck",
+"kind": "blister",
+"bg": "checker",
+"truth": "pill"
+},
+{
+"id": "d35",
+"pool": "deck",
+"kind": "tin",
+"bg": "checker",
+"truth": "snack"
+},
+{
+"id": "d36",
+"pool": "deck",
+"kind": "keys",
+"bg": "checker",
+"truth": "other"
+},
+{
+"id": "d37",
+"pool": "deck",
+"kind": "organizer",
+"bg": "dark",
+"truth": "pill"
+},
+{
+"id": "d38",
+"pool": "deck",
+"kind": "bag",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "d39",
+"pool": "deck",
+"kind": "bottle",
+"bg": "wood",
+"truth": "pill"
+},
+{
+"id": "d40",
+"pool": "deck",
+"kind": "candybox",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "p01",
+"pool": "practice",
+"kind": "organizer",
+"bg": "floral",
+"truth": "pill"
+},
+{
+"id": "p02",
+"pool": "practice",
+"kind": "jar",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "p03",
+"pool": "practice",
+"kind": "mug",
+"bg": "floral",
+"truth": "other"
+},
+{
+"id": "p04",
+"pool": "practice",
+"kind": "bottle",
+"bg": "checker",
+"truth": "pill"
+},
+{
+"id": "p05",
+"pool": "practice",
+"kind": "tin",
+"bg": "wood",
+"truth": "snack"
+},
+{
+"id": "p06",
+"pool": "practice",
+"kind": "blister",
+"bg": "wood",
+"truth": "pill"
+},
+{
+"id": "p07",
+"pool": "practice",
+"kind": "candybox",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "p08",
+"pool": "practice",
+"kind": "keys",
+"bg": "white",
+"truth": "other"
+},
+{
+"id": "p09",
+"pool": "practice",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "p10",
+"pool": "practice",
+"kind": "bag",
+"bg": "checker",
+"truth": "snack"
+},
+{
+"id": "p11",
+"pool": "practice",
+"kind": "bottle",
+"bg": "dark",
+"truth": "pill"
+},
+{
+"id": "p12",
+"pool": "practice",
+"kind": "remote",
+"bg": "dark",
+"truth": "other"
+},
+{
+"id": "e01",
+"pool": "exam",
+"kind": "organizer",
+"bg": "floral",
+"truth": "pill"
+},
+{
+"id": "e02",
+"pool": "exam",
+"kind": "organizer",
+"bg": "floral",
+"truth": "pill"
+},
+{
+"id": "e03",
+"pool": "exam",
+"kind": "organizer",
+"bg": "checker",
+"truth": "pill"
+},
+{
+"id": "e04",
+"pool": "exam",
+"kind": "organizer",
+"bg": "wood",
+"truth": "pill"
+},
+{
+"id": "e05",
+"pool": "exam",
+"kind": "organizer",
+"bg": "dark",
+"truth": "pill"
+},
+{
+"id": "e06",
+"pool": "exam",
+"kind": "bottle",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "e07",
+"pool": "exam",
+"kind": "bottle",
+"bg": "floral",
+"truth": "pill"
+},
+{
+"id": "e08",
+"pool": "exam",
+"kind": "bottle",
+"bg": "checker",
+"truth": "pill"
+},
+{
+"id": "e09",
+"pool": "exam",
+"kind": "blister",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "e10",
+"pool": "exam",
+"kind": "blister",
+"bg": "floral",
+"truth": "pill"
+},
+{
+"id": "e11",
+"pool": "exam",
+"kind": "blister",
+"bg": "dark",
+"truth": "pill"
+},
+{
+"id": "e12",
+"pool": "exam",
+"kind": "organizer",
+"bg": "white",
+"truth": "pill"
+},
+{
+"id": "e13",
+"pool": "exam",
+"kind": "jar",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "e14",
+"pool": "exam",
+"kind": "jar",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "e15",
+"pool": "exam",
+"kind": "jar",
+"bg": "wood",
+"truth": "snack"
+},
+{
+"id": "e16",
+"pool": "exam",
+"kind": "tin",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "e17",
+"pool": "exam",
+"kind": "tin",
+"bg": "dark",
+"truth": "snack"
+},
+{
+"id": "e18",
+"pool": "exam",
+"kind": "bag",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "e19",
+"pool": "exam",
+"kind": "bag",
+"bg": "checker",
+"truth": "snack"
+},
+{
+"id": "e20",
+"pool": "exam",
+"kind": "candybox",
+"bg": "white",
+"truth": "snack"
+},
+{
+"id": "e21",
+"pool": "exam",
+"kind": "candybox",
+"bg": "floral",
+"truth": "snack"
+},
+{
+"id": "e22",
+"pool": "exam",
+"kind": "tin",
+"bg": "checker",
+"truth": "snack"
+},
+{
+"id": "e23",
+"pool": "exam",
+"kind": "mug",
+"bg": "white",
+"truth": "other"
+},
+{
+"id": "e24",
+"pool": "exam",
+"kind": "mug",
+"bg": "checker",
+"truth": "other"
+},
+{
+"id": "e25",
+"pool": "exam",
+"kind": "remote",
+"bg": "floral",
+"truth": "other"
+},
+{
+"id": "e26",
+"pool": "exam",
+"kind": "remote",
+"bg": "white",
+"truth": "other"
+},
+{
+"id": "e27",
+"pool": "exam",
+"kind": "glasses",
+"bg": "floral",
+"truth": "other"
+},
+{
+"id": "e28",
+"pool": "exam",
+"kind": "glasses",
+"bg": "dark",
+"truth": "other"
+},
+{
+"id": "e29",
+"pool": "exam",
+"kind": "keys",
+"bg": "floral",
+"truth": "other"
+},
+{
+"id": "e30",
+"pool": "exam",
+"kind": "keys",
+"bg": "wood",
+"truth": "other"
+}
+]

@@ -1,0 +1,19 @@
+{
+  "name": "smart-mech-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs 8620",
+    "starter": "node tools/make-starter.mjs",
+    "data": "node tools/build-data.mjs",
+    "validate": "node tools/validate.mjs",
+    "worker": "esbuild worker/worker.js --bundle --format=esm --outfile=worker/dist/worker.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.176.0"
+  }
+}

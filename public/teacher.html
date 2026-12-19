@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智慧機甲研究所｜教師後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0d12;--p:#111722;--p2:#18202d;--line:#273244;--ink:#e6edf5;--mute:#8d9cb0;--cy:#52f6ff;--or:#ffb020;--red:#ff6b81;--ok:#4dff9a;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Noto Sans TC",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:#0d121a;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{margin:0;font:700 18px "Chakra Petch","Noto Sans TC";letter-spacing:.04em}
+header h1 b{color:var(--cy)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:1px solid transparent;padding:6px 12px;border-radius:6px;cursor:pointer;color:var(--mute)}
+nav button.on{border-color:var(--cy);color:var(--ink);background:#52f6ff14}
+.sp{flex:1}
+main{padding:18px 20px;max-width:1500px;margin:0 auto}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--p);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:17px}.card h3{margin:14px 0 8px;font-size:15px}
+.btn{border:1px solid var(--cy);background:#52f6ff14;padding:7px 14px;border-radius:7px;cursor:pointer}
+.btn:hover{background:#52f6ff2a}.btn.hot{background:var(--or);border-color:var(--or);color:#111;font-weight:700}.btn.ghost{border-color:var(--line);background:none}.btn.danger{border-color:var(--red);color:var(--red);background:none}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+input,select{background:#0b1018;border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--mute);font-size:12.5px;position:sticky;top:0;background:var(--p);cursor:pointer;white-space:nowrap}
+tr:hover td{background:#ffffff06}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.rk{display:inline-block;width:20px;text-align:center;font:700 12px "Chakra Petch";border:1px solid #334;margin-right:2px;color:#556}
+.rk.S{color:#ffd23f;border-color:#ffd23f}.rk.A{color:var(--cy);border-color:var(--cy)}.rk.B{color:#9fd3a8;border-color:#9fd3a8}.rk.C{color:var(--mute);border-color:var(--mute)}.rk.X{color:var(--red);border-color:var(--red)}
+.rk.v{box-shadow:0 2px 0 var(--ok)}
+.flag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:#ff6b8122;color:#ffb3c0;margin:1px 2px;white-space:nowrap}
+.flag.warn{background:#ffb02022;color:#ffd28a}
+.mute{color:var(--mute)}
+.mono,pre,code{font-family:var(--mono)}
+pre{background:#070a0f;border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow:auto;max-height:300px;margin:6px 0;font-size:12.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.ver{border:1px solid var(--line);border-radius:8px;margin:6px 0;background:var(--p2)}
+.ver>summary{padding:6px 10px;cursor:pointer;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ver>div{padding:4px 10px 10px}
+.kpi{display:flex;gap:18px;flex-wrap:wrap}.kpi div{min-width:110px}.kpi b{display:block;font:700 22px "Chakra Petch"}
+#login{max-width:380px;margin:12vh auto}#login input{width:100%;margin:6px 0}
+.msg{min-height:20px}.msg.bad{color:var(--red)}.msg.ok{color:var(--ok)}
+.match{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin:3px;min-width:180px;background:var(--p2);vertical-align:top}
+.match.live{border-color:var(--red)}.match.done{opacity:.8}.match .w{font-weight:700;color:var(--ok)}
+.lanes{overflow:auto;white-space:nowrap}.rcol{display:inline-block;vertical-align:top;margin-right:8px;white-space:normal;width:200px}.rcol>small{display:block;color:var(--mute);margin-bottom:4px}
+.bar{height:6px;background:#1b2330;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--cy)}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:#52f6ff18;color:#bfefff;margin:1px 2px;white-space:nowrap}
+.tag.add{background:#4dff9a22;color:#9fffc8}.tag.del{background:#ff6b8122;color:#ffb3c0}
+.win{color:var(--ok)}.lose{color:#ff8fa3}
+textarea{background:#0b1018;border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-height:140px}
+#pv{position:fixed;inset:0;background:#000c;z-index:20;display:flex;flex-direction:column}
+#pv[hidden]{display:none}
+#pv .ph{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0d121a;border-bottom:1px solid var(--line)}
+#pvSlot{flex:1;position:relative;background:#fff}
+#scratchHost{width:100%;height:100%}
+#pvSlot [class*="gui_stage-and-target-wrapper"],#pvSlot [class*="gui_tab-list"],#pvSlot [class*="extension-button"],#pvSlot [class*="watermark_sprite-image"]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1><b>智慧機甲研究所</b> 教師後台</h1><nav id="nav"></nav><span class="sp"></span><span id="who" class="mute"></span><a href="/" class="btn ghost" style="text-decoration:none">學生畫面</a><button class="btn ghost" id="out">登出</button></header>
+<main>
+  <div id="login" class="card" hidden><h2>老師登入</h2><input id="lid" placeholder="帳號" autocomplete="username"><input id="lpw" type="password" placeholder="密碼" autocomplete="current-password"><div class="row" style="margin-top:6px"><button class="btn hot" id="lgo">登入</button></div><div class="msg bad" id="lmsg"></div></div>
+
+  <section class="tab" id="t-students">
+    <div class="card"><div class="kpi" id="kpi"></div></div>
+    <div class="card"><div class="row" style="margin-bottom:8px"><select id="cls"></select><input id="q" placeholder="搜尋姓名"><button class="btn ghost" id="reload">重新整理</button></div>
+      <div style="overflow:auto"><table id="stbl"></table></div>
+      <p class="mute" style="margin:8px 0 0">目前只有題目 1「吃藥時間」。「程式用到的」看的是學生最後一次檢定的程式；綠色標籤是和辨識有關的積木（信心、問人、記次數）。</p></div>
+  </section>
+
+  <section class="tab" id="t-detail"><div id="detail"><div class="card mute">從「學生總覽」按「歷程」看一位學生。</div></div></section>
+
+  <section class="tab" id="t-roster">
+    <div class="card"><h2>開學生帳號</h2>
+      <div class="row"><label>組別 <input id="acls" list="aclsList" placeholder="例如 五年一班"></label><datalist id="aclsList"></datalist></div>
+      <p class="mute">一行一位：帳號　姓名　密碼。姓名、密碼可以不填，密碼沒填會自動產生。帳號用英文小寫或數字，全站不能重複。</p>
+      <div class="row"><span class="mute">快速產生帳號：</span><label>開頭 <input id="apre" value="smart" style="width:90px"></label><label>從 <input id="afrom" type="number" value="1" min="1" style="width:70px"></label><label>到 <input id="ato" type="number" value="10" min="1" style="width:70px"></label><button class="btn ghost" id="agen">產生</button></div>
+      <textarea id="atxt" placeholder="smart01 王小明&#10;smart02 李小華 abcd1234"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn hot" id="ago">建立帳號</button><span class="msg" id="amsg" style="white-space:pre-line"></span></div>
+      <div id="anew"></div>
+    </div>
+    <div class="card"><div class="row"><h2 style="margin:0">學生帳號</h2><span class="sp"></span><select id="agrp"></select></div><div id="alist" style="margin-top:8px"></div></div>
+  </section>
+
+  <section class="tab" id="t-admin">
+    <div class="card"><h2>我的密碼</h2><div class="row"><input id="pwold" type="password" placeholder="舊密碼"><input id="pwnew" type="password" placeholder="新密碼（至少 6 字）"><button class="btn" id="pwgo">更新</button><span class="msg" id="pwmsg"></span></div></div>
+    <div id="adm" hidden>
+      <div class="card"><h2>新增老師</h2><div class="row"><input id="nlogin" placeholder="帳號（英文小寫）"><input id="nname" placeholder="姓名，例如 王老師"><input id="npw" placeholder="初始密碼（至少 6 字）"><button class="btn hot" id="nadd">新增</button></div><div class="msg" id="nmsg"></div></div>
+      <div class="grid2"><div class="card"><h2>老師帳號</h2><table id="ttbl"></table></div><div class="card"><h2>組別的負責老師</h2><p class="mute">老師只看得到自己負責的組別。</p><table id="ctbl"></table></div></div>
+    </div>
+  </section>
+</main>
+<div id="pv" hidden><div class="ph"><b id="pvT"></b><span id="pvMsg" class="mute"></span><span class="sp"></span><button class="btn" id="pvClose">關閉</button></div><div id="pvSlot"></div></div>
+<script type="module" src="/js/teacher.js"></script>
+</body>
+</html>

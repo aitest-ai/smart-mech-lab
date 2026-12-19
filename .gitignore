@@ -1,0 +1,8 @@
+node_modules/
+.upstream/
+public/editor/
+.vercel
+.wrangler/
+worker/.dev.vars
+tools/cards/models/
+worker/dist/
