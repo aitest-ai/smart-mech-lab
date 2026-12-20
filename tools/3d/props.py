@@ -50,7 +50,7 @@ def lathe(name, prof, m, parent, seg=48, uv_band=None, z0=0.0):
         if max(us) - min(us) > 0.5: us = [u + 1 if u < 0.5 else u for u in us]
         for l, u in zip(f.loops, us):
             v = (l.vert.co.z - zlo) / (zhi - zlo)
-            l[lay].uv = (1 - u, min(max(v, 0), 1))  # 1-u：從外面看圖不會左右相反
+            l[lay].uv = (u, min(max(v, 0), 1))  # 從外面看，圖不會左右相反
     return obj(name, bm, m, parent)
 
 def rbox(name, sx, sy, sz, m, parent, z0=0.0, bevel=0.004, faces_uv=None):

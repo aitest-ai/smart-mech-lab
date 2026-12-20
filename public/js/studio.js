@@ -35,6 +35,7 @@ export async function createStudio(container) {
     cloth: new THREE.MeshStandardMaterial({ map: tex('/img/studio/tablecloth.jpg', 3), roughness: 0.95 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x3c4048, roughness: 0.9 }),
   };
+  const BG_COLOR = { plain: new THREE.Color(0xd9d6cf), cloth: new THREE.Color(0xe6dfd2), dark: new THREE.Color(0x2e3137) };
   const sweep = new THREE.Mesh(sweepGeo, bgMats.plain); sweep.receiveShadow = true; scene.add(sweep);
   const table = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.205, 0.018, 64), new THREE.MeshStandardMaterial({ map: tex('/img/studio/studio_floor.jpg', 1), roughness: 0.7 }));
   table.position.y = 0.009; table.receiveShadow = true; scene.add(table);
@@ -76,7 +77,7 @@ export async function createStudio(container) {
     const pid = s.prop || s.p; // 畫面狀態用 prop、拍攝參數用 p
     for (const id of ids) props[id].node.visible = id === pid;
     const P = props[pid]; if (P) { setOnSurface(P.node, 0, 0.018, 0, 0, s.lie && pid !== 'remote' ? 1 : 0); P.center = new THREE.Box3().setFromObject(P.node).getCenter(new THREE.Vector3()); }
-    LIGHT_SET[s.light](); sweep.material = bgMats[s.bg];
+    LIGHT_SET[s.light](); sweep.material = bgMats[s.bg]; scene.background = BG_COLOR[s.bg]; // 從背後拍也不會看到黑色的空白
   }
   function setProp(id) { if (!props[id]) return; st.prop = id; apply(st); frame(props[id]); }
   function setLight(k) { st.light = k; apply(st); }

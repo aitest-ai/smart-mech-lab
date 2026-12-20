@@ -40,3 +40,5 @@ cp out/*.glb out/grandma.json out/grandma_house.json ../../public/models/
 ## 道具（題目 1）
 
 `python3 props.py` → `out/props.glb`、`out/props.json`：阿嬤的血壓藥（白罐藍蓋）、綜合維他命（白罐橘蓋，故意做得很像）、水果糖鐵罐、蘇打餅乾盒、電視遙控器、馬克杯。每個道具一個根節點 `Prop_<id>`，原點在底面中心、真實尺寸。包裝貼圖放在 `out/tex/`（Gemini 畫的無字印刷稿，中文字再另外排上），沒有貼圖時用純色。
+
+包裝圖：`tex_src/` 是 Gemini 畫的 11 張無字印刷稿（2026-12-20）。複製到 `out/tex/src/` 後跑 `python3 label_text.py` 排上中文字（阿嬤的名字「林秀英」、降血壓藥、綜合維他命、水果糖、蘇打餅乾），再跑 `props.py`。tablecloth、studio_floor 兩張縮成 1024 放在 `public/img/studio/`。

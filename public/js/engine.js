@@ -27,7 +27,7 @@ export const TASKS = {
 };
 /* ---------------- 照片辨識（攝影棚版，伺服器和瀏覽器共用） ---------------- */
 // 特徵是長度 1 的向量；找最像的 K 張照片投票，信心看最像那張有多像（SIM_LO～SIM_HI 之間換算）
-export const VIS = { K: 3, SIM_LO: 0.62, SIM_HI: 0.9, DIM: 1280 }; // 校準：不同類的照片相似度中位數約 0.67，同一個東西換角度約 0.8～0.93
+export const VIS = { K: 3, SIM_LO: 0.6, SIM_HI: 0.9, DIM: 1280 }; // 校準（有包裝圖）：不同類的照片相似度中位數約 0.61，同一個東西換角度約 0.65～0.88
 export function vcos(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
 export function visGuess(vec, photos) {
   const nb = photos.filter(p => p.vec).map(p => ({ p, sim: vcos(vec, p.vec) })).sort((a, b) => b.sim - a.sim);
