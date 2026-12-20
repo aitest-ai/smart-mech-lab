@@ -193,10 +193,30 @@ def reach(side, target, bones=(('upperarm_', X), ('upperarm_', Y), ('lowerarm_',
             step /= 2
             if step < 0.25: break
     return err()
-def pose_sit():  # 坐在椅子或沙發上，小腿微微往前，雙手放鬆擱在大腿上
-    reset(); stoop(0.6)
-    for s, sx in (('l', 1), ('r', -1)):
-        rot('thigh_' + s, X, -84); rot('calf_' + s, X, 76); rot('thigh_' + s, Y, sx * 5)
+def low_all(pred):
+    """身體＋衣服＋鞋子裡，符合條件的點的最低高度"""
+    dg = bpy.context.evaluated_depsgraph_get(); lo = 9
+    for o in [x for x in bpy.data.objects if x.type == 'MESH' and x.parent == A]:
+        e = o.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world
+        for v in m.vertices:
+            p = W @ v.co
+            if pred(p) and p.z < lo: lo = p.z
+        e.to_mesh_clear()
+    return lo
+def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳底平放在地上，雙手放鬆擱在大腿上
+    reset(); bpy.context.view_layer.update()
+    global REST_ANKLE, REST_FOOT
+    REST_ANKLE = max((A.matrix_world @ PB['foot_' + s].head).z for s in 'lr')  # 站著時腳踝的高度＝腳底踩地
+    REST_FOOT = {s: bdir('foot_' + s) for s in 'lr'}
+    hl, hr = PB['thigh_l'].head, PB['thigh_r'].head
+    rot('pelvis', Z, -math.degrees(math.atan2(hl.y - hr.y, hl.x - hr.x)))  # 原本的模型骨盆有點斜，先擺正
+    stoop(0.6)
+    def legs(tilt, fwd):
+        for s, sx in (('l', 1), ('r', -1)):
+            aim('thigh_' + s, (sx * 0.1, -1, -tilt))
+            aim('calf_' + s, (sx * 0.04, -math.sin(math.radians(fwd)), -math.cos(math.radians(fwd))))
+            aim('foot_' + s, REST_FOOT[s])
+    legs(0.06, 6)  # 大腿微微往膝蓋低一點、小腿稍微往前；之後 bake 會把整個人往下放到腳底貼地
     for s, sx in (('l', 1), ('r', -1)):
         th = PB['thigh_' + s]; knee = th.tail; hip = th.head
         tgt = hip.lerp(knee, 0.72) + Vector((-sx * 0.015, 0, 0.135))
@@ -275,11 +295,14 @@ for nm, fn in (('Sit', pose_sit), ('Lie', pose_lie), ('Fallen', pose_fallen), ('
     acts[nm] = bake(nm, fn)
 # 坐姿時臀部的高度（網頁用來對齊椅子）
 A.animation_data.action = acts['Sit']; sc.frame_set(0)
-dg = bpy.context.evaluated_depsgraph_get(); e = BODY.evaluated_get(dg); m = e.to_mesh()
+dg = bpy.context.evaluated_depsgraph_get()
 pel = A.matrix_world @ PB['pelvis'].head
-seat = [(e.matrix_world @ v.co) for v in m.vertices]
-seat = [p for p in seat if abs(p.x) < 0.14 and p.y > pel.y - 0.05]
-info['sitSeatHeight'] = round(min(p.z for p in seat), 3); e.to_mesh_clear()
+seat = []
+for o in [x for x in bpy.data.objects if x.type == 'MESH' and x.parent == A]:  # 身體＋衣服（褲子比皮膚低）
+    e = o.evaluated_get(dg); m = e.to_mesh()
+    seat += [p for p in ((e.matrix_world @ v.co) for v in m.vertices) if abs(p.x) < 0.26 and p.y > pel.y - 0.16 and 0.25 < p.z < pel.z]
+    e.to_mesh_clear()
+info['sitSeatHeight'] = round(min(p.z for p in seat), 3)  # 臀部到大腿下緣的最低點（椅面就做在這個高度）
 A.animation_data.action = None; reset()
 
 # 站著、走路的動作原本是握拳：把手指的關鍵影格換成放鬆的手

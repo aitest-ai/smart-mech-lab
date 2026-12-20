@@ -10,7 +10,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 import cairocffi as cairo
 RW, RD, WH, WT = 3.6, 3.6, 2.5, 0.12
-SEAT = json.load(open(os.path.join(OUT, 'grandma.json')))['sitSeatHeight'] + 0.01  # 椅面高度配合阿嬤的坐姿
+SEAT = json.load(open(os.path.join(OUT, 'grandma.json')))['sitSeatHeight'] + 0.002  # 椅面高度＝坐姿時大腿下緣的高度
 ROOMS = ['entrance', 'living', 'kitchen', 'bedroom']
 X0 = lambda i: (i - 2) * RW          # 第 i 間房的左邊界
 CX = lambda i: X0(i) + RW / 2
@@ -167,14 +167,14 @@ i = 1; cx = CX(i)
 box('Rug_living', cx - 1.3, 0.8, 0, cx + 1.3, 2.8, 0.012, M['rug'], bevel=0.004)
 # 沙發（靠後牆，面向前面）
 sx0, sx1, sy0 = cx - 1.1, cx + 0.9, 2.72  # 座深約 0.45 m，配合阿嬤的大腿長度，坐進去膝蓋剛好在座墊前緣外
-box('SofaBase', sx0, sy0, 0.08, sx1, RD - 0.12, 0.27, M['sofa'], bevel=0.04)
-for k in range(2): blob('SofaSeat', (sx0 + 0.5 + k * 1.0, sy0 + 0.25, SEAT - 0.06), (0.96, 0.5, 0.12), M['sofa'], bevel=0.05)
+box('SofaBase', sx0 + 0.04, sy0 + 0.13, 0.08, sx1 - 0.04, RD - 0.12, 0.27, M['sofa'], bevel=0.04)  # 底座往內縮，坐著的小腿才有空間
+for k in range(2): blob('SofaSeat', (sx0 + 0.5 + k * 1.0, sy0 + 0.29, SEAT - 0.062), (0.96, 0.42, 0.12), M['sofa'], bevel=0.05)
 blob('SofaBack', ((sx0 + sx1) / 2, RD - 0.22, 0.72), (sx1 - sx0, 0.2, 0.62), M['sofa'], bevel=0.08)
 for k in range(2): blob('SofaBackCushion', (sx0 + 0.5 + k * 1.0, RD - 0.4, 0.66), (0.92, 0.16, 0.42), M['sofa'], bevel=0.07)
 for x in (sx0, sx1): blob('SofaArm', (x, (sy0 + RD - 0.12) / 2, 0.56), (0.18, RD - 0.12 - sy0, 0.36), M['sofa'], bevel=0.06)
 blob('Cushion', (sx1 - 0.3, RD - 0.52, 0.66), (0.36, 0.12, 0.34), M['cushion'], bevel=0.05)
 for x in (sx0 + 0.1, sx1 - 0.1):
-    for y in (sy0 + 0.05, RD - 0.18): cyl('SofaLeg', x, y, 0, 0.025, 0.08, M['teak'], seg=8)
+    for y in (sy0 + 0.18, RD - 0.18): cyl('SofaLeg', x, y, 0, 0.025, 0.08, M['teak'], seg=8)
 anchor('Seat_Sofa', sx0 + 0.5, sy0 + 0.27, 0.0, 0.0)  # 阿嬤坐的位置（骨盆正下方；背靠著靠墊）
 # 茶几
 box('CoffeeTableTop', cx - 0.65, 1.35, 0.4, cx + 0.45, 1.95, 0.45, M['teak'], bevel=0.015)
@@ -224,13 +224,15 @@ for x in (tx - 0.48, tx + 0.48):
     for y in (ty - 0.33, ty + 0.33): box('DiningLeg', x - 0.03, y - 0.03, 0, x + 0.03, y + 0.03, 0.72, M['teak'])
 anchor('Table_kitchen', tx, ty, 0.76)
 for k, (x, face) in enumerate(((tx - 0.85, -math.pi / 2), (tx + 0.85, math.pi / 2))):
-    box('ChairSeat', x - 0.22, ty - 0.22, SEAT - 0.04, x + 0.22, ty + 0.22, SEAT, M['teak'], bevel=0.01)
+    fx = 1 if k == 0 else -1  # 椅子正面的方向（阿嬤坐左邊那張，面向 +x）
+    box('ChairSeat', min(x - fx * 0.22, x + fx * 0.13), ty - 0.22, SEAT - 0.04, max(x - fx * 0.22, x + fx * 0.13), ty + 0.22, SEAT, M['teak'], bevel=0.015)
     bx = x - 0.2 if k == 0 else x + 0.2
     box('ChairBack', bx - 0.02, ty - 0.2, SEAT, bx + 0.02, ty + 0.2, 0.92, M['teak'], bevel=0.01)
     for dx in (-0.18, 0.18):
-        for dy in (-0.18, 0.18): box('ChairLeg', x + dx - 0.02, ty + dy - 0.02, 0, x + dx + 0.02, ty + dy + 0.02, SEAT - 0.04, M['teak'])
+        lx = x + dx if dx * fx < 0 else x + dx * 0.4  # 前腳往內收，坐著的小腿碰不到
+        for dy in (-0.18, 0.18): box('ChairLeg', lx - 0.02, ty + dy - 0.02, 0, lx + 0.02, ty + dy + 0.02, SEAT - 0.04, M['teak'])
 anchor('Seat_Dining', tx - 0.9, ty, 0.0, math.pi / 2)
-anchor('Spot_kitchen', tx - 0.1, 0.72, 0, math.pi); anchor('Floor_kitchen', cx + 0.95, 1.2, 0, -0.55)  # 餐桌前面的空地（不要在桌子底下）
+anchor('Spot_kitchen', tx - 0.1, 0.72, 0, math.pi); anchor('Floor_kitchen', cx + 0.95, 0.77, 0, -0.55)  # 餐桌前面的空地（不要在桌子底下）
 
 # ---------- 臥室 ----------
 i = 3; cx = CX(i)
@@ -238,9 +240,9 @@ bx0, bx1, by0 = cx - 0.8, cx + 0.8, RD - 2.1
 box('BedFrame', bx0, by0, 0.1, bx1, RD - 0.08, 0.38, M['teak'], bevel=0.02)
 box('Headboard', bx0 - 0.04, RD - 0.14, 0, bx1 + 0.04, RD - 0.06, 1.05, M['teak'], bevel=0.02)
 blob('Mattress', ((bx0 + bx1) / 2, (by0 + RD - 0.1) / 2, 0.47), (1.55, 1.98, 0.2), M['sheet'], bevel=0.05)
-blob('Quilt', ((bx0 + bx1) / 2, by0 + 0.75, 0.6), (1.62, 1.35, 0.08), M['quilt'], bevel=0.035)
+blob('Quilt', ((bx0 + bx1) / 2, by0 + 0.12, 0.61), (1.62, 0.24, 0.1), M['quilt'], bevel=0.04)  # 棉被折好放在床尾
 for dx in (-0.4, 0.4): blob('Pillow', (cx + dx, RD - 0.38, 0.62), (0.6, 0.36, 0.13), M['sheet'], bevel=0.06)
-anchor('Bed_Top', cx, by0 + 1.0, 0.57, 0.0)  # 躺著：頭朝後牆
+anchor('Bed_Top', cx, by0 + 1.0, 0.58, 0.0)  # 躺著：頭朝後牆
 for x in (bx0, bx1): box('BedLeg', x - 0.03, by0, 0, x + 0.03, by0 + 0.06, 0.1, M['teak'])
 box('Nightstand', bx1 + 0.12, RD - 0.55, 0, bx1 + 0.62, RD - 0.1, 0.55, M['light'], bevel=0.015)
 cyl('NightLamp', bx1 + 0.37, RD - 0.33, 0.55, 0.11, 0.3, M['lamp'], r2=0.07)
@@ -260,6 +262,7 @@ for o in list(sc.objects):
         bpy.context.view_layer.objects.active = o
         for m in list(o.modifiers):
             with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier=m.name)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'grandma_house_parts.blend'), compress=True)  # 家具還沒合併的版本（給穿模檢查用）
 bpy.ops.object.select_all(action='DESELECT')
 by_mat = {}
 for o in sc.objects:
