@@ -1,0 +1,26 @@
+{
+ "med": {
+  "cls": "pill",
+  "name": "阿嬤的血壓藥"
+ },
+ "vitamin": {
+  "cls": "other",
+  "name": "綜合維他命"
+ },
+ "candy": {
+  "cls": "snack",
+  "name": "水果糖"
+ },
+ "cookie": {
+  "cls": "snack",
+  "name": "蘇打餅乾"
+ },
+ "remote": {
+  "cls": "other",
+  "name": "電視遙控器"
+ },
+ "mug": {
+  "cls": "other",
+  "name": "馬克杯"
+ }
+}

@@ -36,3 +36,7 @@ cp out/*.glb out/grandma.json out/grandma_house.json ../../public/models/
 - 需要 `out/grandma.blend` 和 `out/grandma_house_parts.blend`（house.py 會在合併家具前存這份，家具一件一件分開）。
 - `python3 collide.py search=Fallen@Floor_kitchen`：自動試小幅位移，找出不會碰到家具的位置；坐姿可加座面名稱，例如 `search=Sit@Seat_Sofa:Sofa`（允許陷 1.5 cm 並要求真的坐到）。
 - 坐姿的椅面高度來自 grandma.json 的 sitSeatHeight：坐著時臀部到大腿下緣（含褲子）的最低點。
+
+## 道具（題目 1）
+
+`python3 props.py` → `out/props.glb`、`out/props.json`：阿嬤的血壓藥（白罐藍蓋）、綜合維他命（白罐橘蓋，故意做得很像）、水果糖鐵罐、蘇打餅乾盒、電視遙控器、馬克杯。每個道具一個根節點 `Prop_<id>`，原點在底面中心、真實尺寸。包裝貼圖放在 `out/tex/`（Gemini 畫的無字印刷稿，中文字再另外排上），沒有貼圖時用純色。

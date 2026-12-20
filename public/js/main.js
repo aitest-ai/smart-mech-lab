@@ -1,6 +1,7 @@
 // 智慧機甲研究所：學生端。教（挑範例）→ 編（Scratch 積木）→ 驗（練習場在瀏覽器算，檢定在伺服器算）
 import { api, token } from './api.js';
-import { RULES, TASKS, OUTCOME, ACT_NAME, compileProject, mission, cleanExamples, Brain } from './engine.js';
+import { RULES, TASKS, OUTCOME, ACT_NAME, compileProject, mission, cleanExamples, Brain, rng } from './engine.js';
+import * as VIS from './vision.js';
 import * as ED from './scratch.js';
 import { SCENES } from './scenes.js';
 
@@ -14,10 +15,14 @@ let toastT = null;
 const toast = (t, ms = 3000) => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, ms); };
 
 /* ---------- 存檔 ---------- */
-const BLANK = () => ({ ex: {}, tab: 'teach', bin: CLS[0], runs: 0 });
+const BLANK = () => ({ ex: {}, ph: {}, tab: 'teach', bin: CLS[0], runs: 0 });
 let S = BLANK(), USER = null, PROJECT = null, STARTER = null, BEST = {}, saveT = null, dirtyProj = false;
 let cards = [], byId = {}, deckIds = new Set();
 const ex = () => (S.ex[TASK.id] = S.ex[TASK.id] || Object.fromEntries(CLS.map(c => [c, []])));
+// 攝影棚拍的照片：存檔只記 { cls, pose }，畫面和特徵每次載入時重拍、重算
+const phSaved = () => (S.ph[TASK.id] = S.ph[TASK.id] || []);
+let PHOTOS = []; // [{ cls, pose, img, vec, n }]
+const phCount = c => PHOTOS.filter(p => p.cls === c).length;
 const saveNow = () => {
   clearTimeout(saveT); saveT = null;
   const body = { data: S }; if (dirtyProj && ED.editor.vm) { body.project = ED.projectJSON(); PROJECT = body.project; dirtyProj = false; }
@@ -51,6 +56,7 @@ async function init() {
   } catch (e) { toast('資料讀不出來：' + e.message + '。請重新整理網頁。', 8000); return; }
   $('app').hidden = false; $('taskName').textContent = TASK.name;
   ED.preload(); renderBest(); renderTeach(); applyLook(); showTab(['teach', 'code', 'run'].includes(S.tab) ? S.tab : 'teach');
+  openStudio(); // 不管停在哪一頁，都先在背景把攝影棚和照片準備好
 }
 $('lform').addEventListener('submit', async e => {
   e.preventDefault(); $('lmsg').textContent = '';
@@ -69,37 +75,91 @@ function showTab(t) {
   S.tab = t; if (busy) stop();
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === t);
   for (const id of ['teach', 'code', 'run']) $(id).hidden = id !== t;
+  if (t === 'teach') openStudio();
   if (t === 'code') openEditor();
   if (t === 'run') { checkReady(); applyLook(); openStage(); }
   save();
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
 
-/* ---------- 1 教機甲 ---------- */
-const binOf = id => CLS.find(c => ex()[c].includes(id));
+/* ---------- 1 教機甲：攝影棚 ---------- */
+let STUDIO = null, studioLoading = null, studioMod = null, photoN = 0;
+function openStudio() {
+  if (STUDIO) return Promise.resolve(STUDIO);
+  if (!studioLoading) studioLoading = (async () => {
+    try {
+      studioMod = await import('./studio.js');
+      const st = await studioMod.createStudio($('studioView'));
+      STUDIO = st; $('studioMsg').hidden = true;
+      $('shelf').innerHTML = '';
+      for (const id of st.ids) {
+        const b = el('button', '', `<img src="${st.propThumb(id)}" alt="">${esc(st.props[id].name)}`); b.dataset.p = id;
+        b.onclick = () => { st.setProp(id); renderStudioOpts(); };
+        $('shelf').append(b);
+      }
+      renderStudioOpts(); VIS.ready().catch(() => {});
+      // 把之前拍過的照片重拍一次（只存了拍攝參數）
+      PHOTOS = phSaved().filter(p => p && st.props[p.pose?.p] && CLS.includes(p.cls)).map(p => ({ ...p, img: st.shoot(p.pose).img, n: ++photoN }));
+      renderTeach();
+      for (const ph of PHOTOS) if (!ph.vec) { ph.vec = await VIS.embed(st.shoot(ph.pose).rgba); }
+      checkReady();
+      return st;
+    } catch (e) { $('studioMsg').textContent = '攝影棚打不開：' + e.message; studioLoading = null; return null; }
+  })();
+  return studioLoading;
+}
+function renderStudioOpts() {
+  const st = STUDIO; if (!st) return;
+  for (const b of $('shelf').children) b.classList.toggle('on', b.dataset.p === st.state.prop);
+  const seg = (box, label, items, cur, fn) => {
+    box.innerHTML = `<span>${label}</span>`;
+    for (const [k, n] of Object.entries(items)) { const b = el('button', k === cur ? 'on' : '', n); b.onclick = () => { fn(k); renderStudioOpts(); }; box.append(b); }
+  };
+  seg($('lights'), '燈光', studioMod.LIGHTS, st.state.light, k => st.setLight(k));
+  seg($('bgs'), '背景', studioMod.BGS, st.state.bg, k => st.setBg(k));
+}
 function renderTeach() {
   const bins = $('bins'); bins.innerHTML = '';
   for (const c of CLS) {
-    const b = el('button', 'bin' + (S.bin === c ? ' on' : ''));
+    const b = el('div', 'pbin' + (S.bin === c ? ' on' : ''));
     b.style.setProperty('--c', colorOf(c));
-    b.innerHTML = `<span class="cnt">${ex()[c].length} / ${RULES.MAX_PER_CLASS}</span><span class="name">${TASK.classes[c]}</span><div class="thumbs">${ex()[c].map(id => `<img src="${byId[id].img}" alt="">`).join('')}</div>`;
+    b.innerHTML = `<span class="cnt">${phCount(c)} / ${RULES.MAX_PHOTOS}</span><span class="name">${TASK.classes[c]}</span><div class="ph"></div>`;
     b.onclick = () => { S.bin = c; renderTeach(); save(); };
+    for (const ph of PHOTOS.filter(p => p.cls === c)) {
+      const im = el('img'); im.src = ph.img; im.alt = '照片'; im.title = '拿掉這張';
+      im.onclick = e => { e.stopPropagation(); PHOTOS = PHOTOS.filter(p => p !== ph); syncPhotos(); telEdit(); renderTeach(); checkReady(); };
+      b.querySelector('.ph').append(im);
+    }
     bins.append(b);
   }
-  const deck = $('deck'); deck.innerHTML = '';
-  for (const card of cards.filter(c => c.pool === 'deck')) {
-    const used = binOf(card.id), p = el('button', 'pick' + (used ? ' used' : ''));
-    if (used) p.style.setProperty('--c', colorOf(used));
-    p.innerHTML = `<img src="${card.img}" alt="圖卡">${used ? `<span class="tag">${TASK.classes[used]}</span>` : ''}`;
-    p.onclick = () => {
-      if (used) ex()[used] = ex()[used].filter(x => x !== card.id);
-      else if (ex()[S.bin].length >= RULES.MAX_PER_CLASS) { p.classList.add('shake'); setTimeout(() => p.classList.remove('shake'), 320); return; }
-      else ex()[S.bin].push(card.id);
-      telEdit(); renderTeach(); save();
-    };
-    deck.append(p);
-  }
 }
+function syncPhotos() { S.ph[TASK.id] = PHOTOS.map(p => ({ cls: p.cls, pose: p.pose })); save(); }
+$('snap').onclick = async () => {
+  const st = STUDIO; if (!st) return;
+  if (phCount(S.bin) >= RULES.MAX_PHOTOS) { toast(`「${TASK.classes[S.bin]}」最多 ${RULES.MAX_PHOTOS} 張，點照片可以拿掉一些。`); return; }
+  const shot = st.capture(), ph = { cls: S.bin, pose: shot.pose, img: shot.img, n: ++photoN };
+  const vf = document.querySelector('.vf'); vf.classList.remove('flash'); void vf.offsetWidth; vf.classList.add('flash');
+  PHOTOS.push(ph); syncPhotos(); telEdit(); renderTeach();
+  try { ph.vec = await VIS.embed(shot.rgba); } catch (e) { toast('機甲的眼睛還沒準備好：' + e.message, 5000); }
+  checkReady();
+};
+$('quiz').onclick = async () => {
+  const st = STUDIO; if (!st) return;
+  if (!PHOTOS.length) { toast('先拍幾張照片教機甲。'); return; }
+  $('quiz').disabled = true;
+  try {
+    const ps = st.randomPose(), shot = st.shoot(ps), vec = await VIS.embed(shot.rgba);
+    await Promise.all(PHOTOS.filter(p => !p.vec).map(async p => { p.vec = await VIS.embed(st.shoot(p.pose).rgba); }));
+    const g = VIS.guess(vec, PHOTOS), real = st.props[ps.p];
+    const bars = CLS.map(c => `<div style="--c:${colorOf(c)}"><span>${TASK.classes[c]}</span><b><i style="width:${g.votes[c] || 0}%"></i></b><span>${g.votes[c] || 0}</span></div>`).join('');
+    $('quizBox').innerHTML = `<div class="qz"><img class="big" src="${shot.img}" alt="考題"><div>
+      <div class="ans">機甲說：${g.label ? `這是「${TASK.classes[g.label]}」` : '不知道'}</div>
+      <div class="bars">${bars}</div>
+      <div>其實是：<b>${esc(real.name)}</b></div>
+      <div class="near">最像的照片：${g.near.map(n => `<img src="${n.p.img}" alt="">`).join('')}</div></div></div>`;
+  } catch (e) { toast('機甲的眼睛還沒準備好：' + e.message, 5000); }
+  $('quiz').disabled = false;
+};
 
 /* ---------- 2 編程式 ---------- */
 let edReady = false, edOpening = null, projLoading = false;
@@ -152,8 +212,8 @@ function openStage() {
 /* ---------- 3 出任務 ---------- */
 let busy = false, fast = false, runId = 0;
 function checkReady() {
-  const ok = Object.values(ex()).filter(a => a.length).length >= 2;
-  $('need').textContent = ok ? '' : '先回到「教機甲」，至少教會機甲兩類東西。';
+  const ok = CLS.filter(c => PHOTOS.some(p => p.cls === c && p.vec)).length >= 2;
+  $('need').textContent = ok ? '' : '先回到「教機甲」，至少拍兩類東西給機甲看。';
   $('goPractice').disabled = $('goExam').disabled = !ok || busy;
   return ok;
 }
@@ -173,8 +233,14 @@ async function start(kind) {
     const b = BEST[TASK.id] || { task: TASK.id, best: 0, n: 0 }; b.best = Math.max(b.best, res.score); b.n++; BEST[TASK.id] = b;
   } else {
     let ir; try { ir = compileProject(proj); } catch (e) { busy = false; checkReady(); $('need').textContent = '程式讀不出來，請到「編程式」看一下。'; return; }
-    res = mission(TASK, ir, ex(), cards.filter(c => c.pool === 'practice'), byId, S.runs * 7919);
-    api('version', { kind: 'test', project: proj, stats: ir.stats, result: { task: TASK.id, score: res.score, count: res.count, ex: ex() } }).catch(() => {});
+    const studio = await openStudio(); if (!studio) { busy = false; checkReady(); return; }
+    $('need').textContent = '機甲正在準備…';
+    const pool = await practicePool(studio, S.runs * 7919);
+    res = mission(TASK, ir, {}, pool, {}, S.runs * 7919, RULES.EVENTS, card => {
+      const g = VIS.guess(card.vec, PHOTOS); return { label: g.label, conf: g.conf, near: g.near.map(n => ({ id: 'p' + n.p.n, cls: n.p.cls })) };
+    });
+    $('need').textContent = '';
+    api('version', { kind: 'test', project: proj, stats: ir.stats, result: { task: TASK.id, score: res.score, count: res.count, photos: phSaved().length } }).catch(() => {});
   }
   save();
   $('report').innerHTML = ''; $('stage').hidden = false; $('cam').hidden = true; $('say').textContent = '出發！'; $('fast').hidden = false; $('live').textContent = '0 分'; $('clock').textContent = '';
@@ -188,7 +254,7 @@ async function start(kind) {
     $('clock').textContent = `${clock(ev.hour)}　第 ${i + 1} / ${res.events.length} 個狀況`;
     $('cam').hidden = true; $('say').textContent = sc.where;
     const see = () => {
-      $('cam').hidden = false; if (kind !== 'exam') $('camImg').src = byId[ev.id].img;
+      $('cam').hidden = false; if (kind !== 'exam') $('camImg').src = imgOf(ev.id);
       $('say').innerHTML = `我看到：${ev.label ? TASK.classes[ev.label] : '不知道'}<small>信心 ${ev.conf}</small>`;
     };
     const act = () => {
@@ -205,8 +271,21 @@ async function start(kind) {
 }
 $('goPractice').onclick = () => start('practice');
 $('goExam').onclick = () => start('exam');
+$('goExam').hidden = true; // 檢定改成 3D 畫面之前先收起來
 $('fast').onclick = () => { fast = true; $('fast').hidden = true; };
 
+// 練習場的狀況：用攝影棚隨機擺出道具（角度、遠近、燈光、背景都不一樣）
+const EV_IMG = {};
+function imgOf(id) { if (EV_IMG[id]) return EV_IMG[id]; const p = PHOTOS.find(x => 'p' + x.n === id); return p ? p.img : (byId[id] && byId[id].img) || ''; }
+async function practicePool(st, seed) {
+  const R = rng(seed + 17), pick = () => { const r = R(); return r < 0.4 ? 'med' : r < 0.55 ? 'vitamin' : r < 0.7 ? 'candy' : r < 0.82 ? 'cookie' : r < 0.91 ? 'remote' : 'mug'; };
+  const out = [];
+  for (let i = 0; i < RULES.EVENTS; i++) {
+    const ps = st.randomPose(R, pick()), shot = st.shoot(ps), id = 'e' + seed + '_' + i;
+    EV_IMG[id] = shot.img; out.push({ id, truth: st.props[ps.p].cls, vec: await VIS.embed(shot.rgba) });
+  }
+  return out;
+}
 function report(kind, res) {
   const box = $('report'); box.innerHTML = '';
   const order = ['right', 'ask', 'askOver', 'fuss', 'miss', 'harm'];
@@ -219,8 +298,8 @@ function report(kind, res) {
     const seen = `${ev.label ? TASK.classes[ev.label] : '不知道'}（信心 ${ev.conf}）`;
     if (kind === 'exam') { row.style.gridTemplateColumns = '1fr'; row.innerHTML = `<div>${chip}　${clock(ev.hour)}：機甲看成<b>${seen}</b>，所以${ACT_NAME[ev.act]}。</div>`; box.append(row); continue; }
     const good = ev.label === ev.truth;
-    const near = good ? '' : `<div class="near">機甲覺得它最像這幾張範例：${ev.near.map(n => `<span><img src="${byId[n.id].img}" alt="">${TASK.classes[n.cls]}</span>`).join('')}</div>`;
-    row.innerHTML = `<img class="big" src="${byId[ev.id].img}" alt="這次的狀況">
+    const near = good ? '' : `<div class="near">機甲覺得它最像這幾張範例：${ev.near.map(n => `<span><img src="${imgOf(n.id)}" alt="">${TASK.classes[n.cls]}</span>`).join('')}</div>`;
+    row.innerHTML = `<img class="big" src="${imgOf(ev.id)}" alt="這次的狀況">
       <div>${chip}<div>其實是<b>${TASK.classes[ev.truth]}</b>，機甲看成<b style="color:${good ? 'var(--good)' : 'var(--bad)'}">${seen}</b>，所以${ACT_NAME[ev.act]}。</div>${near}</div>`;
     box.append(row);
   }

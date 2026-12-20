@@ -3,7 +3,8 @@
 
 export const RULES = {
   K: 3,                 // 辨識時找最像的幾張範例來投票
-  MAX_PER_CLASS: 6,     // 每一類最多幾張範例
+  MAX_PER_CLASS: 6,     // 每一類最多幾張範例（圖卡版）
+  MAX_PHOTOS: 10,       // 攝影棚版：每一類最多拍幾張
   EVENTS: 10,           // 一趟任務幾個狀況
   ASK_FREE: 3,          // 一趟可以問人幾次不扣分
   SCORE: { right: 10, ask: 5, askOver: -3, fuss: -3, miss: -8, harm: -15 },
@@ -19,7 +20,7 @@ const ACTION_OPS = { mech_remind: 'remind', mech_ask: 'ask', mech_patrol: 'patro
 export const TASKS = {
   t1: {
     id: 't1', name: '吃藥時間', data: '/data/t1.json',
-    classes: { pill: '藥盒', snack: '零食罐', other: '其他' },
+    classes: { pill: '阿嬤的藥', snack: '零食', other: '其他東西' },
     actions: ['remind', 'ask', 'patrol'],
     table: { pill: { remind: 'right', patrol: 'miss' }, snack: { remind: 'harm', patrol: 'right' }, other: { remind: 'fuss', patrol: 'right' } },
   },
@@ -352,13 +353,14 @@ export function classify(vec, examples, byId) {
 
 /* ---------------- 任務 ---------------- */
 // ir：compileProject 的結果；examples：{ 類別: [圖卡編號…] }；pool：這趟要抽的圖卡；byId：範例圖卡查表（要有 vec）
-export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS) {
+// see：可以換成別的辨識方式（例如攝影棚拍的照片），收到 (狀況, 第幾個) 回傳 { label, conf, near:[{id, cls}] }
+export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, see = null) {
   const R = rng(seed), order = pool.slice();
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const brain = new Brain(ir, seed); brain.resetRound(seed);
   const events = [], count = {}; let score = 0, asks = 0, last = null, err = brain.err, warn = null, steps = 0;
   order.slice(0, n).forEach((card, i) => {
-    const p = classify(card.vec, examples, byId);
+    const p = see ? see(card, i) : classify(card.vec, examples, byId);
     const d = brain.decide({ label: p.label, labelName: p.label ? task.classes[p.label] : '', conf: p.conf, hour: 7 + i, asked: asks, last, turn: i + 1 });
     const act = task.actions.includes(d.act) ? d.act : 'patrol'; // 沒有做動作，就當成繼續巡邏
     let out;
