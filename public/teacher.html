@@ -46,7 +46,7 @@ pre{background:#070a0f;border:1px solid var(--line);border-radius:6px;padding:8p
 .ver>summary{padding:6px 10px;cursor:pointer;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .ver>div{padding:4px 10px 10px}
 .kpi{display:flex;gap:18px;flex-wrap:wrap}.kpi div{min-width:110px}.kpi b{display:block;font:700 22px "Chakra Petch"}
-#login{max-width:380px;margin:12vh auto}#login input{width:100%;margin:6px 0}
+#login,#setup{max-width:380px;margin:12vh auto}#login input,#setup input{width:100%;margin:6px 0}
 .msg{min-height:20px}.msg.bad{color:var(--red)}.msg.ok{color:var(--ok)}
 .match{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin:3px;min-width:180px;background:var(--p2);vertical-align:top}
 .match.live{border-color:var(--red)}.match.done{opacity:.8}.match .w{font-weight:700;color:var(--ok)}
@@ -67,6 +67,7 @@ textarea{background:#0b1018;border:1px solid var(--line);border-radius:6px;paddi
 <body>
 <header><h1><b>智慧機甲研究所</b> 教師後台</h1><nav id="nav"></nav><span class="sp"></span><span id="who" class="mute"></span><a href="/" class="btn ghost" style="text-decoration:none">學生畫面</a><button class="btn ghost" id="out">登出</button></header>
 <main>
+  <div id="setup" class="card" hidden><h2>建立管理員帳號</h2><p class="mute">第一次使用，請設定系統管理員的密碼。帳號是 <b class="mono">admin</b>。</p><input id="spw" type="password" placeholder="密碼（至少 6 個字）" autocomplete="new-password"><input id="spw2" type="password" placeholder="再輸入一次" autocomplete="new-password"><div class="row" style="margin-top:6px"><button class="btn hot" id="sgo">建立並登入</button></div><div class="msg bad" id="smsg"></div></div>
   <div id="login" class="card" hidden><h2>老師登入</h2><input id="lid" placeholder="帳號" autocomplete="username"><input id="lpw" type="password" placeholder="密碼" autocomplete="current-password"><div class="row" style="margin-top:6px"><button class="btn hot" id="lgo">登入</button></div><div class="msg bad" id="lmsg"></div></div>
 
   <section class="tab" id="t-students">

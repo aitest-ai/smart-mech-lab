@@ -37,6 +37,21 @@ async function api(req, env, url, p) {
   const run = (sql, ...a) => db.prepare(sql).bind(...a).run();
 
   /* ---------- 不用登入 ---------- */
+  // 第一次使用：還沒有管理員時，教師頁會請人自己設定管理員密碼（設好後這兩個入口就失效）
+  const noAdmin = async () => !(await first("SELECT id FROM users WHERE role='admin' LIMIT 1"));
+  if (p === 'setup-status') return json({ need: await noAdmin() });
+  if (p === 'setup') {
+    if (req.method !== 'POST') return fail('not found', 404);
+    if (!(await noAdmin())) return fail('管理員帳號已經建立過了，請直接登入', 403);
+    const pw = String(body.pw || '');
+    if (pw.length < 6) return fail('密碼至少 6 個字');
+    const salt = tok(8);
+    try { await run("INSERT INTO users (role, login, name, pw_hash, salt, created_at) VALUES ('admin','admin','系統管理員',?,?,?)", await hash(pw, salt), salt, now()); }
+    catch (e) { return fail('管理員帳號已經建立過了，請直接登入', 403); }
+    const u = await first("SELECT * FROM users WHERE login='admin'"), t = tok();
+    await run('INSERT INTO sessions (token, user_id, created_at, last_at) VALUES (?,?,?,?)', t, u.id, now(), now());
+    return json({ token: t, user: pub(u), now: now() });
+  }
   if (p === 'login') {
     // 學生、老師、管理員都用 帳號＋密碼 登入；學生帳號由老師開
     const login = String(body.login || '').normalize('NFKC').trim().toLowerCase();

@@ -30,13 +30,23 @@ function tab(k) {
 }
 async function init() {
   try { ME = (await api('me')).user; } catch (e) { ME = null; }
-  if (!ME || ME.role === 'student') { $('login').hidden = false; $('nav').innerHTML = ''; return; }
-  $('login').hidden = true; $('who').textContent = `${ME.name}（${ME.role === 'admin' ? '系統管理員' : '老師'}）`;
+  if (!ME || ME.role === 'student') {
+    let need = false; try { need = (await api('setup-status')).need; } catch (e) {}
+    $('setup').hidden = !need; $('login').hidden = need; $('nav').innerHTML = ''; return;
+  }
+  $('login').hidden = true; $('setup').hidden = true; $('who').textContent = `${ME.name}（${ME.role === 'admin' ? '系統管理員' : '老師'}）`;
   $('nav').innerHTML = TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('');
   $('nav').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.t); };
   await loadStudents(); tab('students');
 }
 $('lgo').onclick = async () => { try { const d = await api('login', { login: $('lid').value.trim(), pw: $('lpw').value }); token.set(d.token); init(); } catch (e) { $('lmsg').textContent = e.message; } };
+$('sgo').onclick = async () => {
+  const a = $('spw').value, b = $('spw2').value;
+  if (a.length < 6) return $('smsg').textContent = '密碼至少 6 個字';
+  if (a !== b) return $('smsg').textContent = '兩次輸入的密碼不一樣';
+  try { const d = await api('setup', { pw: a }); token.set(d.token); init(); } catch (e) { $('smsg').textContent = e.message; }
+};
+$('spw2').onkeydown = e => { if (e.key === 'Enter') $('sgo').click(); };
 $('lpw').onkeydown = e => { if (e.key === 'Enter') $('lgo').click(); };
 $('out').onclick = async () => { await api('logout', {}).catch(() => {}); token.set(null); location.reload(); };
 
@@ -174,7 +184,7 @@ function showNew(title) {
   $('anew').innerHTML = `<p class="ok">${esc(title)}</p><table><tr><th>組別</th><th>帳號</th><th>姓名</th><th>密碼</th></tr>${NEWACC.map(r => `<tr><td>${esc(r.cls)}</td><td class="mono">${esc(r.login)}</td><td>${esc(r.name)}</td><td class="mono">${esc(r.pw)}</td></tr>`).join('')}</table><div class="row" style="margin-top:8px"><button class="btn" id="aprint">列印帳號卡</button><button class="btn ghost" id="acsv">下載 CSV</button></div>`;
   $('aprint').onclick = () => {
     const w = open('', '_blank'); if (!w) return alert('瀏覽器擋住了新視窗，請允許彈出視窗');
-    w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>帳號卡</title><style>body{font-family:"Noto Sans TC",sans-serif;margin:10mm}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}.c{border:1px dashed #888;padding:5mm;break-inside:avoid}.c h3{margin:0 0 3mm;font-size:13pt}.c p{margin:1.5mm 0;font-size:12pt}.c b{font-family:monospace;font-size:14pt;letter-spacing:.05em}.c small{color:#666}</style><div class="g">${NEWACC.map(r => `<div class="c"><h3>Scratch 機甲研究所</h3><p>${esc(r.name)}</p><p>帳號：<b>${esc(r.login)}</b></p><p>密碼：<b>${esc(r.pw)}</b></p><small>${esc(location.origin)}</small></div>`).join('')}</div><script>print()<\/script>`);
+    w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>帳號卡</title><style>body{font-family:"Noto Sans TC",sans-serif;margin:10mm}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}.c{border:1px dashed #888;padding:5mm;break-inside:avoid}.c h3{margin:0 0 3mm;font-size:13pt}.c p{margin:1.5mm 0;font-size:12pt}.c b{font-family:monospace;font-size:14pt;letter-spacing:.05em}.c small{color:#666}</style><div class="g">${NEWACC.map(r => `<div class="c"><h3>智慧機甲研究所</h3><p>${esc(r.name)}</p><p>帳號：<b>${esc(r.login)}</b></p><p>密碼：<b>${esc(r.pw)}</b></p><small>${esc(location.origin)}</small></div>`).join('')}</div><script>print()<\/script>`);
     w.document.close();
   };
   $('acsv').onclick = () => {
