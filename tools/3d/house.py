@@ -181,9 +181,9 @@ box('CoffeeTableTop', cx - 0.65, 1.35, 0.4, cx + 0.45, 1.95, 0.45, M['teak'], be
 box('CoffeeTableShelf', cx - 0.6, 1.4, 0.12, cx + 0.4, 1.9, 0.14, M['teak'])
 for x in (cx - 0.6, cx + 0.4):
     for y in (1.4, 1.9): box('CoffeeTableLeg', x - 0.025, y - 0.025, 0, x + 0.025, y + 0.025, 0.4, M['teak'])
-anchor('Table_living', cx - 0.1, 1.65, 0.45)
+anchor('Table_living', cx + 0.08, 1.65, 0.45)  # 任務物品放的位置（茶具在左邊）
 # 茶几上的茶具、遙控器
-cyl('Teapot', cx - 0.35, 1.7, 0.45, 0.07, 0.11, M['white'], r2=0.05); cyl('TeaCup', cx - 0.15, 1.58, 0.45, 0.035, 0.05, M['white'], r2=0.04)
+cyl('Teapot', cx - 0.52, 1.78, 0.45, 0.07, 0.11, M['white'], r2=0.05); cyl('TeaCup', cx - 0.5, 1.5, 0.45, 0.035, 0.05, M['white'], r2=0.04)  # 茶具靠左邊，右邊留給任務的物品
 # 側邊的電視櫃（靠右側隔間牆，面向沙發左前方）
 box('TVCabinet', X0(i + 1) - 0.5, 2.45, 0, X0(i + 1) - 0.08, 3.25, 0.5, M['light'], bevel=0.015)
 box('TV', X0(i + 1) - 0.3, 2.5, 0.55, X0(i + 1) - 0.24, 3.2, 0.98, M['dark'], bevel=0.01)
@@ -245,8 +245,8 @@ for dx in (-0.4, 0.4): blob('Pillow', (cx + dx, RD - 0.38, 0.62), (0.6, 0.36, 0.
 anchor('Bed_Top', cx, by0 + 1.0, 0.58, 0.0)  # 躺著：頭朝後牆
 for x in (bx0, bx1): box('BedLeg', x - 0.03, by0, 0, x + 0.03, by0 + 0.06, 0.1, M['teak'])
 box('Nightstand', bx1 + 0.12, RD - 0.55, 0, bx1 + 0.62, RD - 0.1, 0.55, M['light'], bevel=0.015)
-cyl('NightLamp', bx1 + 0.37, RD - 0.33, 0.55, 0.11, 0.3, M['lamp'], r2=0.07)
-anchor('Table_bedroom', bx1 + 0.37, RD - 0.33, 0.55)
+cyl('NightLamp', bx1 + 0.5, RD - 0.2, 0.55, 0.07, 0.24, M['lamp'], r2=0.045)  # 小檯燈放後面角落
+anchor('Table_bedroom', bx1 + 0.3, RD - 0.38, 0.55)  # 任務物品放床頭櫃前半
 box('Wardrobe', X0(i) + 0.1, 1.9, 0, X0(i) + 0.7, 3.4, 2.0, M['light'], bevel=0.02)
 box('WardrobeLine', X0(i) + 0.7, 2.645, 0.1, X0(i) + 0.705, 2.655, 1.9, M['trim'])
 box('Rug_bed', cx - 1.0, by0 - 0.65, 0, cx + 1.0, by0 + 0.1, 0.012, M['rug'])

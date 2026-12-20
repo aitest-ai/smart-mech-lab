@@ -89,6 +89,15 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 .bars b{display:block;background:#eee;border-radius:5px}
 .qz .near{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mute)}.qz .near img{width:34px;height:34px;border-radius:5px}
 
+.povt{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--mute);cursor:pointer}.povt input{width:18px;height:18px;accent-color:var(--teal)}
+#brief{max-width:560px;width:calc(100% - 24px);border:0;border-radius:20px;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25);background:var(--card)}
+#brief::backdrop{background:rgba(30,26,20,.45)}
+#brief h2{margin:0 0 8px}#brief p{margin:6px 0;line-height:1.65}
+.medcard{display:flex;gap:12px;margin:12px 0}.medcard figure{flex:1;margin:0;border:2px solid var(--line);border-radius:14px;padding:8px;background:#fff;text-align:center}
+.medcard img{width:100%;max-width:150px;aspect-ratio:1;border-radius:10px;background:#eee;display:block;margin:0 auto 6px}
+.medcard figcaption{font-size:14px;color:var(--mute)}.medcard figcaption b{display:block;color:var(--ink,#222);font-size:15px}
+.steps{padding-left:20px;line-height:1.7;margin:8px 0}.steps b{color:var(--teal)}
+#brief .row{display:flex;justify-content:flex-end;margin-top:10px}
 /* 2 編程式：只留下 Scratch 的程式區 */
 #code{padding:0;overflow:hidden}
 #code .top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -151,7 +160,7 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
       <button class="tab" data-tab="code"><b>2</b>編程式</button>
       <button class="tab" data-tab="run"><b>3</b>出任務</button>
     </nav>
-    <div class="who"><span id="who"></span><button class="btn alt sm" id="out">登出</button></div>
+    <div class="who"><button class="btn alt sm" id="briefBtn">任務說明</button><span id="who"></span><button class="btn alt sm" id="out">登出</button></div>
   </header>
 
   <section class="panel" id="teach" hidden>
@@ -160,7 +169,7 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
         <div class="shelf" id="shelf"></div>
         <div id="studioView"><div class="loading" id="studioMsg">正在架設攝影棚…</div><div class="vf"></div></div>
         <div class="opts">
-          <div class="seg" id="lights"></div><div class="seg" id="bgs"></div>
+          <div class="seg" id="lies"></div><div class="seg" id="lights"></div><div class="seg" id="bgs"></div>
         </div>
       </div>
       <div class="side">
@@ -179,11 +188,12 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 
   <section class="panel" id="run" hidden>
     <h2>讓機甲出任務</h2>
-    <p class="hint">練習場會告訴你每一次的結果。</p>
+    <p class="hint">練習場會告訴你每一次的結果。檢定滿 70 分過關，只看得到機甲做了什麼。</p>
     <div class="go">
       <button class="btn" id="goPractice">練習場</button>
       <button class="btn alt" id="goExam">檢定</button>
       <button class="btn alt" id="fast" hidden>快轉</button>
+      <label class="povt"><input type="checkbox" id="pov">機甲視角</label>
       <span class="need" id="need"></span>
     </div>
     <div class="stage" id="stage" hidden>
@@ -202,5 +212,22 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 <div id="toast" hidden></div>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module" src="/js/main.js"></script>
+
+<dialog id="brief">
+  <h2>任務：吃藥時間</h2>
+  <p>林阿嬤今年 78 歲，一個人住。醫生開了降血壓的藥給她，可是阿嬤常常忘記吃。</p>
+  <p>家裡的桌上還放著維他命、糖果、餅乾和其他東西。請你教居家機甲認出阿嬤的藥：看到藥，就提醒阿嬤吃，把藥遞給她；看到別的東西，就不要亂遞。</p>
+  <div class="medcard">
+    <figure><img id="briefMed" alt="阿嬤的藥"><figcaption><b>阿嬤的藥</b>白色藥罐、藍色蓋子</figcaption></figure>
+    <figure><img id="briefVit" alt="維他命"><figcaption><b>小心！維他命</b>長得很像，但是橘色蓋子</figcaption></figure>
+  </div>
+  <ol class="steps">
+    <li><b>教機甲</b>　在攝影棚從不同角度拍照，教機甲分出「阿嬤的藥」「零食」「其他東西」。</li>
+    <li><b>編程式</b>　決定機甲看到什麼、信心有多少的時候要怎麼做。</li>
+    <li><b>出任務</b>　機甲每個小時巡一次家裡，先到練習場試試看。</li>
+  </ol>
+  <p class="mute">遞錯東西給阿嬤會扣很多分。不確定的時候可以先問阿嬤，但問太多次她會累。</p>
+  <div class="row"><button class="btn" id="briefOk">開始</button></div>
+</dialog>
 </body>
 </html>

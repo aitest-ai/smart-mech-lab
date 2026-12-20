@@ -4,10 +4,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { SIZE } from './vision.js';
+import { makeShooter, aim, setOnSurface } from './capture.js';
 
 export const LIGHTS = { bright: '明亮', dim: '昏暗', side: '側光' };
 export const BGS = { plain: '素色', cloth: '桌布', dark: '深色' };
+export const LIES = { 0: '直立', 1: '倒下' };
 
 export async function createStudio(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -64,8 +65,8 @@ export async function createStudio(container) {
 
   // ---------- 相機操作 ----------
   const ctl = new OrbitControls(camera, renderer.domElement);
-  ctl.enableDamping = true; ctl.enablePan = false; ctl.minPolarAngle = 0.05; ctl.maxPolarAngle = Math.PI / 2 - 0.06; ctl.rotateSpeed = 0.8;
-  const st = { prop: ids[0], light: 'bright', bg: 'plain' };
+  ctl.enableDamping = true; ctl.enablePan = false; ctl.minPolarAngle = 0.12; ctl.maxPolarAngle = Math.PI / 2 - 0.05; ctl.rotateSpeed = 0.8;
+  const st = { prop: ids[0], light: 'bright', bg: 'plain', lie: 0 };
   function frame(p, az = 0.6, el = 0.45, k = 3.6) {
     ctl.target.copy(p.center); ctl.minDistance = p.radius * 1.9; ctl.maxDistance = p.radius * 8;
     const d = p.radius * k; camera.position.set(p.center.x + d * Math.cos(el) * Math.sin(az), p.center.y + d * Math.sin(el), p.center.z + d * Math.cos(el) * Math.cos(az));
@@ -74,45 +75,35 @@ export async function createStudio(container) {
   function apply(s) {
     const pid = s.prop || s.p; // 畫面狀態用 prop、拍攝參數用 p
     for (const id of ids) props[id].node.visible = id === pid;
+    const P = props[pid]; if (P) { setOnSurface(P.node, 0, 0.018, 0, 0, s.lie && pid !== 'remote' ? 1 : 0); P.center = new THREE.Box3().setFromObject(P.node).getCenter(new THREE.Vector3()); }
     LIGHT_SET[s.light](); sweep.material = bgMats[s.bg];
   }
   function setProp(id) { if (!props[id]) return; st.prop = id; apply(st); frame(props[id]); }
   function setLight(k) { st.light = k; apply(st); }
   function setBg(k) { st.bg = k; apply(st); }
+  function setLie(k) { st.lie = +k; apply(st); frame(props[st.prop]); }
 
   // 目前的相機位置換成拍攝參數：方位角、仰角、距離（以道具大小為單位）
   function pose() {
     const p = props[st.prop], v = camera.position.clone().sub(p.center), d = v.length();
-    return { p: st.prop, az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / p.radius).toFixed(3), light: st.light, bg: st.bg };
+    return { p: st.prop, az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / p.radius).toFixed(3), light: st.light, bg: st.bg, lie: st.lie };
   }
 
-  // ---------- 拍照（固定大小） ----------
-  const RT = new THREE.WebGLRenderTarget(SIZE * 2, SIZE * 2, { samples: 4, colorSpace: THREE.SRGBColorSpace });
-  const shotCam = new THREE.PerspectiveCamera(38, 1, 0.01, 20);
-  const big = new Uint8Array(SIZE * SIZE * 16), thumbCv = document.createElement('canvas'); thumbCv.width = thumbCv.height = SIZE;
+  // ---------- 拍照（固定大小，和阿嬤家的機甲相機同一套） ----------
+  const shooter = makeShooter(renderer), shotCam = new THREE.PerspectiveCamera(38, 1, 0.01, 20);
   function shoot(ps) {
-    const keep = { ...st, cam: camera.position.clone(), tgt: ctl.target.clone() };
-    const p = props[ps.p]; apply(ps);
-    const d = ps.k * p.radius;
-    shotCam.position.set(p.center.x + d * Math.cos(ps.el) * Math.sin(ps.az), p.center.y + d * Math.sin(ps.el), p.center.z + d * Math.cos(ps.el) * Math.cos(ps.az));
-    shotCam.lookAt(p.center);
-    renderer.setRenderTarget(RT); renderer.render(scene, shotCam); renderer.readRenderTargetPixels(RT, 0, 0, SIZE * 2, SIZE * 2, big); renderer.setRenderTarget(null);
-    Object.assign(st, { prop: keep.prop, light: keep.light, bg: keep.bg }); apply(st);
-    // 2×2 平均縮成 224，順便把上下顛倒轉正
-    const rgba = new Uint8ClampedArray(SIZE * SIZE * 4), W = SIZE * 2;
-    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-      const o = ((SIZE - 1 - y) * SIZE + x) * 4;
-      for (let c = 0; c < 4; c++) rgba[o + c] = (big[((2 * y) * W + 2 * x) * 4 + c] + big[((2 * y) * W + 2 * x + 1) * 4 + c] + big[((2 * y + 1) * W + 2 * x) * 4 + c] + big[((2 * y + 1) * W + 2 * x + 1) * 4 + c] + 2) >> 2;
-    }
-    const g = thumbCv.getContext('2d'); g.putImageData(new ImageData(rgba, SIZE, SIZE), 0, 0);
-    return { rgba, img: thumbCv.toDataURL('image/jpeg', 0.82), pose: ps };
+    const keep = { prop: st.prop, light: st.light, bg: st.bg, lie: st.lie };
+    const p = props[ps.p]; apply(ps); aim(shotCam, p.center, ps.az, ps.el, ps.k * p.radius, p.radius);
+    const out = shooter(scene, shotCam);
+    Object.assign(st, keep); apply(st);
+    return { ...out, pose: ps };
   }
   const capture = () => shoot(pose());
 
   // 隨機出一個角度、距離、燈光、背景（考考機甲、任務都會用）
   function randomPose(rand = Math.random, only) {
     const p = only || ids[Math.floor(rand() * ids.length)], L = Object.keys(LIGHTS), B = Object.keys(BGS);
-    return { p, az: +(rand() * Math.PI * 2).toFixed(4), el: +(0.08 + rand() * 1.0).toFixed(4), k: +(2.3 + rand() * 4.2).toFixed(3), light: L[Math.floor(rand() * L.length)], bg: B[Math.floor(rand() * B.length)] };
+    return { p, az: +(rand() * Math.PI * 2).toFixed(4), el: +(0.1 + rand() * 1.15).toFixed(4), k: +(2.4 + rand() * 5.2).toFixed(3), light: L[Math.floor(rand() * L.length)], bg: B[Math.floor(rand() * B.length)], lie: p !== 'remote' && rand() < 0.4 ? 1 : 0 };
   }
 
   // 每個道具的小圖（道具架用）
@@ -126,7 +117,7 @@ export async function createStudio(container) {
   apply(st); frame(props[st.prop]);
 
   return {
-    props, ids, state: st, setProp, setLight, setBg, capture, shoot, randomPose, propThumb, pose,
+    props, ids, state: st, setProp, setLight, setBg, setLie, capture, shoot, randomPose, propThumb, pose,
     stop() { alive = false; renderer.setAnimationLoop(null); }, start() { alive = true; renderer.setAnimationLoop(() => { ctl.update(); renderer.render(scene, camera); }); },
     renderer, scene, camera,
   };

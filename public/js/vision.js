@@ -34,17 +34,5 @@ export function embed(rgba) {
   return job;
 }
 
-export function cos(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
-
-// 找最像的 K 張照片投票。photos：[{ cls, vec, ... }]
-export const VIS = { K: 3, SIM_LO: 0.62, SIM_HI: 0.9 }; // 校準：不同類的照片相似度中位數約 0.67，同一個東西換角度約 0.8～0.93
-export function guess(vec, photos) {
-  const nb = photos.filter(p => p.vec).map(p => ({ p, sim: cos(vec, p.vec) })).sort((a, b) => b.sim - a.sim);
-  if (!nb.length) return { label: null, conf: 0, near: [], votes: {} };
-  const top = nb.slice(0, VIS.K), votes = {}; let total = 0;
-  for (const n of top) { const w = Math.max(0.01, n.sim); votes[n.p.cls] = (votes[n.p.cls] || 0) + w; total += w; }
-  const label = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0];
-  const close = Math.min(1, Math.max(0, (top[0].sim - VIS.SIM_LO) / (VIS.SIM_HI - VIS.SIM_LO)));
-  const share = {}; for (const k in votes) share[k] = Math.round(100 * votes[k] / total * (0.35 + 0.65 * close));
-  return { label, conf: share[label], near: top, votes: share };
-}
+// 找最像的照片投票：規則放在 engine.js，伺服器評分也用同一套
+export { VIS, vcos as cos, visGuess as guess } from './engine.js';

@@ -1,7 +1,9 @@
 // 智慧機甲研究所：後端 API（Cloudflare Worker + D1）
 // 網頁本身放在 Vercel，/api/* 轉到這裡。檢定在這裡評分，檢定牌不會送到學生的瀏覽器。
-import { compileProject, mission, cleanExamples, TASKS, RULES } from '../public/js/engine.js';
+import { compileProject, mission, cleanExamples, cleanPhotos, visGuess, rng, TASKS, RULES } from '../public/js/engine.js';
+import { roomOf } from '../public/js/scenes.js';
 import * as T1 from './data-t1.js';
+import { EXAM3D } from './data-t1-3d.js';
 const DATA = { t1: T1 };
 const now = () => Date.now();
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -114,22 +116,32 @@ async function api(req, env, url, p) {
     if (ms || ed) await run('INSERT INTO telemetry (user_id, day, active_ms, edits) VALUES (?,?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET active_ms=active_ms+excluded.active_ms, edits=edits+excluded.edits', me.id, day(), ms, ed);
     return json({ ok: true });
   }
-  if (p === 'exam') { // 檢定：伺服器自己編譯、自己抽題、自己評分
-    const task = TASKS[body.task], data = DATA[body.task]; if (!task || !data) return fail('沒有這一題');
+  if (p === 'exam') { // 檢定：伺服器自己編譯、自己抽題、自己評分（3D 畫面的特徵只放在伺服器）
+    const task = TASKS[body.task]; if (!task || task.id !== 't1') return fail('沒有這一題');
     const proj = String(body.project || ''); if (!proj || proj.length > MAXPROJ) return fail('作品太大了，請刪掉用不到的積木');
     const last = await first('SELECT created_at FROM exams WHERE user_id=? ORDER BY id DESC LIMIT 1', me.id);
     if (last && now() - last.created_at < 8000) return fail('機甲整備中，幾秒後再檢定');
     let ir; try { ir = compileProject(proj); } catch (e) { return fail('程式讀不出來，請重新整理網頁再試一次'); }
-    const ex = cleanExamples(task, body.ex, new Set(Object.keys(data.deck)));
-    if (Object.values(ex).filter(a => a.length).length < 2) return fail('至少要教會機甲兩類東西');
-    const seed = 1 + Math.floor(Math.random() * 999999), r = mission(task, ir, ex, data.exam, data.deck, seed), c = r.count;
+    const photos = cleanPhotos(task, body.photos);
+    if (new Set(photos.map(p => p.cls)).size < 2) return fail('至少要拍兩類東西給機甲看');
+    // 每個時段從那間房間的檢定畫面裡抽一個（不重複）
+    const seed = 1 + Math.floor(Math.random() * 999999), R = rng(seed), used = new Set(), pool = [];
+    for (let i = 0; i < RULES.EVENTS; i++) {
+      const room = roomOf(task.id, 7 + i), list = EXAM3D[room] || []; let k, tries = 0;
+      do { k = Math.floor(R() * list.length); } while (used.has(room + k) && ++tries < 50);
+      used.add(room + k); pool.push({ id: room + k, truth: list[k].truth, vec: list[k].vec, item: list[k].item });
+    }
+    const r = mission(task, ir, {}, pool, {}, seed, RULES.EVENTS, card => {
+      const g = visGuess(card.vec, photos); return { label: g.label, conf: g.conf, near: [] };
+    }, true), c = r.count;
+    const per = Object.fromEntries(Object.keys(task.classes).map(k => [k, photos.filter(p => p.cls === k).length]));
     await db.batch([
-      db.prepare('INSERT INTO exams (user_id, task, score, n_right, n_ask, n_fuss, n_miss, n_harm, used, ex, stats, seed, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(me.id, task.id, r.score, c.right || 0, (c.ask || 0) + (c.askOver || 0), c.fuss || 0, c.miss || 0, c.harm || 0, r.used, JSON.stringify(ex), JSON.stringify(ir.stats), seed, now()),
-      db.prepare('INSERT INTO versions (user_id, kind, project, stats, result, created_at) VALUES (?,?,?,?,?,?)').bind(me.id, 'exam', proj, JSON.stringify(ir.stats), JSON.stringify({ task: task.id, score: r.score, count: c, ex }), now()),
+      db.prepare('INSERT INTO exams (user_id, task, score, n_right, n_ask, n_fuss, n_miss, n_harm, used, ex, stats, seed, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(me.id, task.id, r.score, c.right || 0, (c.ask || 0) + (c.askOver || 0), c.fuss || 0, c.miss || 0, c.harm || 0, photos.length, JSON.stringify(per), JSON.stringify(ir.stats), seed, now()),
+      db.prepare('INSERT INTO versions (user_id, kind, project, stats, result, created_at) VALUES (?,?,?,?,?,?)').bind(me.id, 'exam', proj, JSON.stringify(ir.stats), JSON.stringify({ task: task.id, score: r.score, count: c, photos: per }), now()),
       db.prepare('INSERT INTO telemetry (user_id, day, uploads) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET uploads=uploads+1').bind(me.id, day()),
     ]);
-    // 回傳每個狀況機甲看到什麼、做了什麼、結果如何；不回傳圖卡
-    return json({ score: r.score, pass: r.score >= RULES.PASS, count: c, err: r.err, warn: r.warn, events: r.events.map(e => ({ label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say })), now: now() });
+    // 回傳每個狀況機甲看到什麼、做了什麼、結果如何，以及東西擺在哪裡（播放用）；不回傳特徵
+    return json({ score: r.score, pass: r.score >= RULES.PASS, count: c, err: r.err, warn: r.warn, events: r.events.map((e, i) => ({ label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say, item: pool[i].item })), now: now() });
   }
 
   /* ---------- 老師 ---------- */

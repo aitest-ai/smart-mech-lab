@@ -1,0 +1,26 @@
+<!doctype html><body style="margin:0"><div id="v" style="width:500px;height:500px;position:relative"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// 模擬不同的學生在攝影棚怎麼拍照，算出照片特徵（給 validate3d.mjs 用）
+import { createStudio } from '/js/studio.js'; import * as VIS from '/js/vision.js'; import { rng } from '/js/engine.js';
+const st = await createStudio(document.getElementById('v'));
+const CLS = { med: 'pill', vitamin: 'other', candy: 'snack', cookie: 'snack', remote: 'other', mug: 'other' };
+const BY = { pill: ['med'], snack: ['candy', 'cookie'], other: ['vitamin', 'remote', 'mug'] };
+async function set(kind, seed) {
+  const R = rng(seed), out = [];
+  const add = async ps => out.push({ cls: CLS[ps.p], vec: Array.from(await VIS.embed(st.shoot(ps).rgba)) });
+  for (const [cls, props] of Object.entries(BY)) {
+    const n = kind === 'lazy' ? props.length : 10;
+    for (let i = 0; i < n; i++) {
+      const p = props[i % props.length];
+      if (kind === 'lazy') await add({ p, az: 0.5, el: 0.35, k: 3.6, light: 'bright', bg: 'plain' });
+      else if (kind === 'oneAngle') await add({ p, az: 0.5 + R() * 0.3, el: 0.35 + R() * 0.1, k: 3.6, light: 'bright', bg: 'plain' });
+      else if (kind === 'anglesOnly') await add({ ...st.randomPose(R, p), light: 'bright', bg: 'plain' });
+      else await add(st.randomPose(R, p));
+    }
+  }
+  return out;
+}
+window.sets = async () => { const r = {}; for (const k of ['lazy', 'oneAngle', 'anglesOnly', 'careful']) r[k] = [await set(k, 11), await set(k, 22), await set(k, 33)]; return r; };
+window.ready = true;
+</script>

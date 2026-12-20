@@ -25,6 +25,32 @@ export const TASKS = {
     table: { pill: { remind: 'right', patrol: 'miss' }, snack: { remind: 'harm', patrol: 'right' }, other: { remind: 'fuss', patrol: 'right' } },
   },
 };
+/* ---------------- 照片辨識（攝影棚版，伺服器和瀏覽器共用） ---------------- */
+// 特徵是長度 1 的向量；找最像的 K 張照片投票，信心看最像那張有多像（SIM_LO～SIM_HI 之間換算）
+export const VIS = { K: 3, SIM_LO: 0.62, SIM_HI: 0.9, DIM: 1280 }; // 校準：不同類的照片相似度中位數約 0.67，同一個東西換角度約 0.8～0.93
+export function vcos(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+export function visGuess(vec, photos) {
+  const nb = photos.filter(p => p.vec).map(p => ({ p, sim: vcos(vec, p.vec) })).sort((a, b) => b.sim - a.sim);
+  if (!nb.length) return { label: null, conf: 0, near: [], votes: {} };
+  const top = nb.slice(0, VIS.K), votes = {}; let total = 0;
+  for (const n of top) { const w = Math.max(0.01, n.sim); votes[n.p.cls] = (votes[n.p.cls] || 0) + w; total += w; }
+  const label = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0];
+  const close = Math.min(1, Math.max(0, (top[0].sim - VIS.SIM_LO) / (VIS.SIM_HI - VIS.SIM_LO)));
+  const share = {}; for (const k in votes) share[k] = Math.round(100 * votes[k] / total * (0.35 + 0.65 * close));
+  return { label, conf: share[label], near: top, votes: share };
+}
+// 學生送來的照片特徵：檢查長度、數量，重新正規化
+export function cleanPhotos(task, photos) {
+  const out = [], per = {};
+  for (const ph of (Array.isArray(photos) ? photos : []).slice(0, Object.keys(task.classes).length * RULES.MAX_PHOTOS)) {
+    if (!ph || !task.classes[ph.cls] || !Array.isArray(ph.vec) || ph.vec.length !== VIS.DIM) continue;
+    if ((per[ph.cls] = (per[ph.cls] || 0) + 1) > RULES.MAX_PHOTOS) continue;
+    const v = ph.vec.map(Number); if (v.some(x => !isFinite(x))) continue;
+    let n = 0; for (const a of v) n += a * a; n = Math.sqrt(n); if (n < 1e-6) continue;
+    out.push({ cls: ph.cls, vec: v.map(a => a / n), n: out.length });
+  }
+  return out;
+}
 /* ---------------- 亂數（固定種子） ---------------- */
 export function rng(seed) { // mulberry32
   let a = (seed >>> 0) ^ 0x9e3779b9;
@@ -354,9 +380,9 @@ export function classify(vec, examples, byId) {
 /* ---------------- 任務 ---------------- */
 // ir：compileProject 的結果；examples：{ 類別: [圖卡編號…] }；pool：這趟要抽的圖卡；byId：範例圖卡查表（要有 vec）
 // see：可以換成別的辨識方式（例如攝影棚拍的照片），收到 (狀況, 第幾個) 回傳 { label, conf, near:[{id, cls}] }
-export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, see = null) {
+export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, see = null, ordered = false) {
   const R = rng(seed), order = pool.slice();
-  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  if (!ordered) for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const brain = new Brain(ir, seed); brain.resetRound(seed);
   const events = [], count = {}; let score = 0, asks = 0, last = null, err = brain.err, warn = null, steps = 0;
   order.slice(0, n).forEach((card, i) => {

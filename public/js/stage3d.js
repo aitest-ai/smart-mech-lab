@@ -3,6 +3,7 @@
 // ev：{ room, act, out, label, conf, say, grandma: { pose, at } }
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeShooter, aim, setOnSurface } from './capture.js';
 
 const M = '/models/';
 const loader = new GLTFLoader();
@@ -50,8 +51,9 @@ function drawFace(ctx, name, t = 0) {
 }
 
 export async function createStage(container) {
-  const [houseG, robotG, granG, info] = await Promise.all([
+  const [houseG, robotG, granG, info, propsG, propInfo] = await Promise.all([
     load(M + 'grandma_house.glb'), load(M + 'home_robot.glb'), load(M + 'grandma.glb'), fetch(M + 'grandma_house.json').then(r => r.json()),
+    load(M + 'props.glb'), fetch(M + 'props.json').then(r => r.json()),
   ]);
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -60,7 +62,7 @@ export async function createStage(container) {
   container.append(renderer.domElement); renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#efe6d6');
   const camera = new THREE.PerspectiveCamera(34, 2, 0.1, 60);
-  scene.add(new THREE.HemisphereLight('#fff6e6', '#8a7660', 1.3));
+  const hemi = new THREE.HemisphereLight('#fff6e6', '#8a7660', 1.3); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff1dc', 2.2); sun.position.set(-3, 9, 7); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 6, bottom: -6, near: 1, far: 30 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target); sun.target.position.set(0, 0, -1.8);
@@ -186,6 +188,36 @@ export async function createStage(container) {
     else await sleep(250);
   }
 
+  // ---------- 物品：放在那間房間的桌上，機甲靠近用相機看 ----------
+  const items = {};
+  for (const id of Object.keys(propInfo)) {
+    const n = propsG.scene.getObjectByName('Prop_' + id); if (!n) continue;
+    n.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    n.position.set(0, 0, 0); n.rotation.set(0, 0, 0); n.visible = false; scene.add(n);
+    const b = new THREE.Box3().setFromObject(n), c = b.getCenter(new THREE.Vector3());
+    items[id] = { node: n, off: c, radius: b.getSize(new THREE.Vector3()).length() / 2, ...propInfo[id] };
+  }
+  const roomOfSpot = name => (name || '').replace('Spot_', '');
+  // item：{ p: 道具, room, dx, dz: 桌面上的位置（公尺）, yaw, el, k, daz：機甲看的角度 }
+  function placeItem(it) {
+    for (const k in items) items[k].node.visible = false;
+    if (!it || !items[it.p]) return null;
+    const I = items[it.p], top = A['Table_' + it.room]; if (!top) return null;
+    setOnSurface(I.node, top.p.x + it.dx, top.p.y, top.p.z + it.dz, it.yaw, it.lie); I.node.visible = true;
+    setLight(it.light);
+    return I;
+  }
+  const povCam = new THREE.PerspectiveCamera(38, 1, 0.01, 30), shooter = makeShooter(renderer);
+  function aimPov(it) {
+    const I = items[it.p], c = new THREE.Box3().setFromObject(I.node).getCenter(new THREE.Vector3());
+    const spot = A['Spot_' + it.room].p, az = Math.atan2(spot.x - c.x, spot.z - c.z) + (it.daz || 0);
+    aim(povCam, c, az, it.el, it.k * I.radius, I.radius);
+  }
+  let povShow = false;
+  // 時段燈光：白天、傍晚（暖色、斜射）、昏暗
+  const LIGHT = { day: ['#fff6e6', 1.3, '#fff1dc', 2.2, [-3, 9, 7]], warm: ['#ffe2bd', 0.75, '#ffbf7a', 1.6, [-8, 3.5, 5]], dim: ['#c9d3e6', 0.38, '#ffd9a8', 0.55, [-3, 9, 7]] };
+  function setLight(k = 'day') { const L = LIGHT[k] || LIGHT.day; hemi.color.set(L[0]); hemi.intensity = L[1]; sun.color.set(L[2]); sun.intensity = L[3]; sun.position.set(...L[4]); }
+
   // ---------- 播放迴圈 ----------
   const clock = new THREE.Clock(); let running = true, lastFace = 0;
   function frame() {
@@ -193,21 +225,38 @@ export async function createStage(container) {
     const dt = Math.min(0.05, clock.getDelta()); faceT += dt;
     mixer.update(dt); placeCamera(dt);
     if (faceName === 'look' && faceT - lastFace > 0.05) { lastFace = faceT; drawFace(faceCanvas.getContext('2d'), faceName, faceT); faceTex.needsUpdate = true; }
-    renderer.render(scene, camera); requestAnimationFrame(frame);
+    renderer.render(scene, povShow ? povCam : camera); requestAnimationFrame(frame);
   }
   fitCamera(); new ResizeObserver(fitCamera).observe(container);
 
   const api = {
     scene, camera, renderer, anchors: A, info,
-    setLook, setFace, grandma,
+    setLook, setFace, grandma, items, pov: false,
+    /** 機甲在這個狀況會看到的畫面（拍照前先把物品、阿嬤擺好，機甲自己不入鏡） */
+    look(ev) {
+      if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at);
+      if (!placeItem(ev.item)) return null;
+      mixer.update(0.001); aimPov(ev.item);
+      const vis = robot.visible; robot.visible = false; const out = shooter(scene, povCam); robot.visible = vis;
+      return out;
+    },
+    clearItems() { placeItem(null); setLight('day'); },
     reset() { R.pos.copy(A.Robot_Home.p); R.yaw = 0.35; // 待命時面向鏡頭
       restArms(); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
     /** 播一個狀況：開到那間房間，看、做動作、顯示結果。onSee/onAct 讓網頁更新文字 */
     async playEvent(ev, { fast = false, onSee, onAct } = {}) {
       restArms();
       if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at);
+      placeItem(ev.item);
       await driveTo(ev.spot, fast);
-      setFace('look'); onSee && onSee(); if (!fast) await sleep(700);
+      setFace('look'); onSee && onSee();
+      if (!fast) {
+        if (api.pov && ev.item) { // 機甲視角：切到機甲的相機看一下（畫面比較寬，左右多看到一點，不會變形）
+          aimPov(ev.item); const el = renderer.domElement; povCam.aspect = (el.clientWidth || 2) / (el.clientHeight || 1); povCam.updateProjectionMatrix();
+          povShow = true; await sleep(1500); povShow = false; povCam.aspect = 1; povCam.updateProjectionMatrix();
+        }
+        else await sleep(700);
+      }
       await doAct(ev.act, fast); onAct && onAct();
       await showOutcome(ev.out, fast); if (!fast) await sleep(650);
     },

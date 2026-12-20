@@ -3,7 +3,7 @@ import { api, token } from './api.js';
 import { RULES, TASKS, OUTCOME, ACT_NAME, compileProject, mission, cleanExamples, Brain, rng } from './engine.js';
 import * as VIS from './vision.js';
 import * as ED from './scratch.js';
-import { SCENES } from './scenes.js';
+import { SCENES, makeItem, roomOf } from './scenes.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -57,6 +57,7 @@ async function init() {
   $('app').hidden = false; $('taskName').textContent = TASK.name;
   ED.preload(); renderBest(); renderTeach(); applyLook(); showTab(['teach', 'code', 'run'].includes(S.tab) ? S.tab : 'teach');
   openStudio(); // 不管停在哪一頁，都先在背景把攝影棚和照片準備好
+  if (!S.briefed) openBrief();
 }
 $('lform').addEventListener('submit', async e => {
   e.preventDefault(); $('lmsg').textContent = '';
@@ -81,6 +82,15 @@ function showTab(t) {
   save();
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
+
+/* ---------- 任務說明 ---------- */
+async function openBrief() {
+  $('brief').showModal();
+  const st = await openStudio();
+  if (st) { $('briefMed').src = st.propThumb('med'); $('briefVit').src = st.propThumb('vitamin'); }
+}
+$('briefBtn').onclick = openBrief;
+$('briefOk').onclick = () => { $('brief').close(); if (!S.briefed) { S.briefed = 1; save(); } };
 
 /* ---------- 1 教機甲：攝影棚 ---------- */
 let STUDIO = null, studioLoading = null, studioMod = null, photoN = 0;
@@ -115,6 +125,7 @@ function renderStudioOpts() {
     box.innerHTML = `<span>${label}</span>`;
     for (const [k, n] of Object.entries(items)) { const b = el('button', k === cur ? 'on' : '', n); b.onclick = () => { fn(k); renderStudioOpts(); }; box.append(b); }
   };
+  seg($('lies'), '擺法', studioMod.LIES, String(st.state.lie), k => st.setLie(k));
   seg($('lights'), '燈光', studioMod.LIGHTS, st.state.light, k => st.setLight(k));
   seg($('bgs'), '背景', studioMod.BGS, st.state.bg, k => st.setBg(k));
 }
@@ -228,17 +239,19 @@ async function start(kind) {
   let res;
   if (kind === 'exam') {
     if (saveT || dirtyProj) await saveNow();
-    try { res = await api('exam', { task: TASK.id, project: proj, ex: ex() }); }
+    const studio = await openStudio(); if (studio) await Promise.all(PHOTOS.filter(p => !p.vec).map(async p => { p.vec = await VIS.embed(studio.shoot(p.pose).rgba); }));
+    const photos = PHOTOS.filter(p => p.vec).map(p => ({ cls: p.cls, vec: Array.from(p.vec, x => Math.round(x * 1000) / 1000) }));
+    try { res = await api('exam', { task: TASK.id, project: proj, photos }); res.events.forEach((e, i) => { e.id = 'x' + i; ITEMS[e.id] = e.item; }); }
     catch (e) { busy = false; checkReady(); $('need').textContent = e.message; return; }
     const b = BEST[TASK.id] || { task: TASK.id, best: 0, n: 0 }; b.best = Math.max(b.best, res.score); b.n++; BEST[TASK.id] = b;
   } else {
     let ir; try { ir = compileProject(proj); } catch (e) { busy = false; checkReady(); $('need').textContent = '程式讀不出來，請到「編程式」看一下。'; return; }
-    const studio = await openStudio(); if (!studio) { busy = false; checkReady(); return; }
     $('need').textContent = '機甲正在準備…';
-    const pool = await practicePool(studio, S.runs * 7919);
+    const stage = await openStage(); if (!stage) { busy = false; checkReady(); $('need').textContent = '阿嬤的家打不開，請重新整理網頁。'; return; }
+    const pool = await practicePool(stage, S.runs * 7919);
     res = mission(TASK, ir, {}, pool, {}, S.runs * 7919, RULES.EVENTS, card => {
       const g = VIS.guess(card.vec, PHOTOS); return { label: g.label, conf: g.conf, near: g.near.map(n => ({ id: 'p' + n.p.n, cls: n.p.cls })) };
-    });
+    }, true);
     $('need').textContent = '';
     api('version', { kind: 'test', project: proj, stats: ir.stats, result: { task: TASK.id, score: res.score, count: res.count, photos: phSaved().length } }).catch(() => {});
   }
@@ -261,29 +274,31 @@ async function start(kind) {
       score += ev.pts; $('live').textContent = `${score} 分`;
       $('say').innerHTML = `${esc(ev.say || ACT_NAME[ev.act])}<small><span class="chip ${ev.out}">${OUTCOME[ev.out]}　${pts(ev.pts)}</span></small>`;
     };
-    if (st) await st.playEvent({ ...sc, act: ev.act, out: ev.out }, { fast, onSee: see, onAct: act });
+    if (st) { st.pov = $('pov').checked; await st.playEvent({ ...sc, item: ITEMS[ev.id], act: ev.act, out: ev.out }, { fast, onSee: see, onAct: act }); }
     else { see(); await new Promise(r => setTimeout(r, fast ? 60 : 900)); act(); await new Promise(r => setTimeout(r, fast ? 60 : 900)); }
   }
   if (my !== runId) return;
   $('fast').hidden = true; $('cam').hidden = true; $('say').textContent = '任務結束';
-  if (st) st.home(true);
+  if (st) { st.home(true); st.clearItems(); }
   busy = false; checkReady(); report(kind, res); if (kind === 'exam') renderBest();
 }
 $('goPractice').onclick = () => start('practice');
 $('goExam').onclick = () => start('exam');
-$('goExam').hidden = true; // 檢定改成 3D 畫面之前先收起來
 $('fast').onclick = () => { fast = true; $('fast').hidden = true; };
 
 // 練習場的狀況：用攝影棚隨機擺出道具（角度、遠近、燈光、背景都不一樣）
 const EV_IMG = {};
 function imgOf(id) { if (EV_IMG[id]) return EV_IMG[id]; const p = PHOTOS.find(x => 'p' + x.n === id); return p ? p.img : (byId[id] && byId[id].img) || ''; }
-async function practicePool(st, seed) {
-  const R = rng(seed + 17), pick = () => { const r = R(); return r < 0.4 ? 'med' : r < 0.55 ? 'vitamin' : r < 0.7 ? 'candy' : r < 0.82 ? 'cookie' : r < 0.91 ? 'remote' : 'mug'; };
-  const out = [];
+// 練習場：每個時段在那間房間的桌上放一樣東西（角度、位置都不一樣），機甲靠近用相機看
+const ITEMS = {};
+async function practicePool(stage, seed) {
+  const R = rng(seed + 17), out = [];
   for (let i = 0; i < RULES.EVENTS; i++) {
-    const ps = st.randomPose(R, pick()), shot = st.shoot(ps), id = 'e' + seed + '_' + i;
-    EV_IMG[id] = shot.img; out.push({ id, truth: st.props[ps.p].cls, vec: await VIS.embed(shot.rgba) });
+    const hour = 7 + i, sc = SCENES[TASK.id](hour), item = makeItem(R, roomOf(TASK.id, hour)), shot = stage.look({ ...sc, item }), id = 'e' + seed + '_' + i;
+    ITEMS[id] = item; EV_IMG[id] = shot.img;
+    out.push({ id, truth: stage.items[item.p].cls, vec: await VIS.embed(shot.rgba) });
   }
+  stage.clearItems();
   return out;
 }
 function report(kind, res) {
