@@ -23,6 +23,7 @@ const OLD_CLS = { 藥盒: 'pill', 零食罐: 'snack', 其他: 'other' };
 export const TASKS = {
   t1: {
     id: 't1', name: '吃藥時間', data: '/data/t1.json',
+    perItem: 10, items: 6, // 六樣道具，每樣最多拍 10 張（上限跟著道具算，放三樣東西的籃子才不會不夠分）
     classes: { pill: '阿嬤的藥', snack: '零食', other: '其他東西' },
     actions: ['remind', 'ask', 'patrol'],
     table: { pill: { remind: 'right', patrol: 'miss' }, snack: { remind: 'harm', patrol: 'right' }, other: { remind: 'fuss', patrol: 'right' } },
@@ -50,11 +51,13 @@ export function visGuess(vec, photos) {
   return { label, conf: share[label], near: top, votes: share };
 }
 // 學生送來的照片特徵：檢查長度、數量，重新正規化
+// 一個籃子最多幾張：有道具的題目算「道具數 × 每樣張數」，其他題目每類固定張數
+export const classCap = task => task.perItem ? task.perItem * task.items : RULES.MAX_PHOTOS;
 export function cleanPhotos(task, photos) {
-  const out = [], per = {};
-  for (const ph of (Array.isArray(photos) ? photos : []).slice(0, Object.keys(task.classes).length * RULES.MAX_PHOTOS)) {
+  const out = [], per = {}, cap = classCap(task), total = task.perItem ? cap : cap * Object.keys(task.classes).length;
+  for (const ph of (Array.isArray(photos) ? photos : []).slice(0, total)) {
     if (!ph || !task.classes[ph.cls] || !Array.isArray(ph.vec) || ph.vec.length !== VIS.DIM) continue;
-    if ((per[ph.cls] = (per[ph.cls] || 0) + 1) > RULES.MAX_PHOTOS) continue;
+    if ((per[ph.cls] = (per[ph.cls] || 0) + 1) > cap) continue;
     const v = ph.vec.map(Number); if (v.some(x => !isFinite(x))) continue;
     let n = 0; for (const a of v) n += a * a; n = Math.sqrt(n); if (n < 1e-6) continue;
     out.push({ cls: ph.cls, vec: v.map(a => a / n), n: out.length });

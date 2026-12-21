@@ -19,7 +19,7 @@ let toastT = null;
 const toast = (t, ms = 3000) => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, ms); };
 
 /* ---------- 存檔：每一題的照片（只記拍攝參數）和程式分開存 ---------- */
-const BLANK = () => ({ task: 't1', ph: {}, tab: 'teach', bin: {}, runs: 0, briefed: {}, shot: 'Sit@living', light: 'day' });
+const BLANK = () => ({ task: 't1', ph: {}, tab: 'teach', bin: {}, runs: 0, briefed: {}, shot: 'Sit@living', light: 'day', quiz: {} });
 let S = BLANK(), USER = null, PROJECTS = {}, STARTERS = {}, BEST = {}, saveT = null, dirtyProj = false;
 const phSaved = () => (S.ph[TASK.id] = S.ph[TASK.id] || []);
 const bin = () => (CLS.includes(S.bin[TASK.id]) ? S.bin[TASK.id] : CLS[0]);
@@ -59,6 +59,7 @@ async function init() {
     const [d, s1, s2] = await Promise.all([api('save'), fetch('/projects/starter.json').then(r => r.text()), fetch('/projects/starter_t2.json').then(r => r.text())]);
     S = Object.assign(BLANK(), d.data || {}); STARTERS = { t1: s1, t2: s2 }; readProjects(d.project || null);
     if (typeof S.bin !== 'object' || !S.bin) S.bin = {}; // 舊存檔：bin 是字串
+    if (typeof S.quiz !== 'object' || !S.quiz) S.quiz = {};
     if (typeof S.briefed !== 'object' || !S.briefed) S.briefed = S.briefed ? { t1: 1 } : {};
     BEST = Object.fromEntries((d.best || []).map(b => [b.task, b]));
   } catch (e) { toast('資料讀不出來：' + e.message + '。請重新整理網頁。', 8000); return; }
@@ -86,10 +87,10 @@ function useTask(id) {
   TASK = TASKS[id]; CLS = Object.keys(TASK.classes); S.task = id;
   $('taskSel').value = id; ED.setClasses(Object.values(TASK.classes));
   $('studioView').hidden = isHouse(); $('houseView').hidden = !isHouse();
-  $('shelf').hidden = isHouse();
-  $('teachHint').textContent = isHouse() ? '選房間和阿嬤的樣子，再選一個籃子，拖曳畫面繞著阿嬤換角度，按「拍照」放進籃子。點照片可以拿掉。' : '選一個籃子，拖曳畫面換角度，按「拍照」放進籃子。點照片可以拿掉。';
-  $('quizBox').innerHTML = ''; $('report').innerHTML = ''; $('stage').hidden = true;
+  $('teachHint').textContent = isHouse() ? '選房間、阿嬤的樣子和籃子。按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : '選一樣東西，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。';
+  stopBurst(); renderQuiz(null); $('report').innerHTML = ''; $('stage').hidden = true;
   PHOTOS = []; renderBest(); renderTeach(); checkReady();
+  if (!isHouse() && STUDIO) renderShelf(); // 從題目 2 換回來時，選項要換回攝影棚的
 }
 $('taskSel').onchange = async () => {
   const id = $('taskSel').value; if (id === TASK.id) return;
@@ -103,10 +104,11 @@ $('taskSel').onchange = async () => {
 
 /* ---------- 分頁 ---------- */
 function showTab(t) {
-  S.tab = t; if (busy) stop();
+  S.tab = t; if (busy) stop(); stopBurst();
   for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.tab === t);
   for (const id of ['teach', 'code', 'run']) $(id).hidden = id !== t;
   if (t === 'teach') { if (isHouse()) openHouse(); else openStudio(); } else leaveHouse();
+  studioRun();
   if (t === 'code') openEditor();
   if (t === 'run') { checkReady(); applyLook(); openStage(); }
   save();
@@ -151,7 +153,8 @@ function openStudio() {
       studioMod = await import('./studio.js');
       const st = await studioMod.createStudio($('studioView'));
       STUDIO = st; $('studioMsg').hidden = true; VIS.ready().catch(() => {});
-      if (!isHouse()) renderShelf();
+      if (!isHouse()) { renderShelf(); renderTeach(); }
+      studioRun();
       return st;
     } catch (e) { $('studioMsg').textContent = '攝影棚打不開：' + e.message; studioLoading = null; return null; }
   })();
@@ -162,9 +165,8 @@ function seg(box, label, items, cur, fn) {
   for (const [k, n] of Object.entries(items)) { const b = el('button', k === cur ? 'on' : '', n); b.onclick = () => { fn(k); renderShelf(); }; box.append(b); }
 }
 function renderShelf() {
-  const shelf = $('shelf'); shelf.innerHTML = '';
   if (isHouse()) { // 選房間、姿勢、燈光
-    const cur = shotOf(S.shot) || T2_SHOTS[0], go = sh => { S.shot = sh.id; save(); if (STAGE && houseOn) STAGE.photoMode({ ...sh, light: S.light }); };
+    const cur = shotOf(S.shot) || T2_SHOTS[0], go = sh => { stopBurst(); S.shot = sh.id; save(); if (STAGE && houseOn) STAGE.photoMode({ ...sh, light: S.light }); };
     seg($('lies'), '房間', T2_ROOMS, cur.room, k => go(t2Shot(k, cur.pose) || t2Shot(k, 'Idle')));
     const poses = Object.fromEntries(Object.entries(T2_POSES).filter(([p]) => t2Shot(cur.room, p)));
     seg($('bgs'), '阿嬤', poses, cur.pose, k => go(t2Shot(cur.room, k)));
@@ -172,14 +174,13 @@ function renderShelf() {
     return;
   }
   const st = STUDIO; if (!st) return;
-  for (const id of st.ids) {
-    const b = el('button', st.state.prop === id ? 'on' : '', `<img src="${st.propThumb(id)}" alt="">${esc(st.props[id].name)}`);
-    b.dataset.p = id; b.onclick = () => { st.setProp(id); renderShelf(); }; shelf.append(b);
-  }
-  seg($('lies'), '擺法', studioMod.LIES, String(st.state.lie), k => st.setLie(k));
+  seg($('lies'), '擺法', studioMod.LIES, String(st.state.lie), k => { stopBurst(); st.setLie(k); });
   seg($('lights'), '燈光', studioMod.LIGHTS, st.state.light, k => st.setLight(k));
   seg($('bgs'), '背景', studioMod.BGS, st.state.bg, k => st.setBg(k));
 }
+
+// 攝影棚只有看得到的時候才一直算繪，老電腦比較不會卡
+function studioRun() { if (STUDIO) { if (!isHouse() && S.tab === 'teach') STUDIO.start(); else STUDIO.stop(); } }
 
 /* ---------- 1 教機甲：題目 2 在阿嬤家裡拍 ---------- */
 let houseOn = false;
@@ -203,56 +204,144 @@ async function loadPhotos() {
   const list = [];
   for (const p of saved) { const s = await shootPose(p.pose); if (my !== photoLoad || task !== TASK.id) return; if (s) list.push({ ...p, img: s.img, rgba: s.rgba, n: ++photoN }); }
   PHOTOS = list; renderTeach(); if (S.tab === 'teach' && isHouse()) openHouse();
-  for (const ph of PHOTOS) { if (!ph.vec) { try { ph.vec = await VIS.embed(ph.rgba); } catch (e) { toast('機甲的眼睛還沒準備好：' + e.message, 5000); return; } } ph.rgba = null; if (my !== photoLoad) return; }
-  checkReady();
+  await embedAll();
+}
+// 還沒算特徵的照片一張一張算（連拍時先拍完再算，拖曳才不會卡）
+let embedding = null;
+function embedAll() {
+  if (!embedding) embedding = (async () => {
+    let ph; while ((ph = PHOTOS.find(p => !p.vec && p.rgba))) { ph.vec = await VIS.embed(ph.rgba); ph.rgba = null; }
+  })().catch(e => toast('機甲的眼睛還沒準備好：' + e.message, 5000)).finally(() => { embedding = null; checkReady(); });
+  return embedding;
+}
+const THUMB = {};
+const thumbOf = id => THUMB[id] || (THUMB[id] = STUDIO.propThumb(id));
+const itemCount = id => PHOTOS.filter(p => p.pose.p === id).length;
+function photoImg(ph) {
+  const im = el('img'); im.src = ph.img; im.alt = '照片'; im.title = '拿掉這張';
+  im.onclick = e => { e.stopPropagation(); PHOTOS = PHOTOS.filter(p => p !== ph); syncPhotos(); telEdit(); renderTeach(); checkReady(); };
+  return im;
 }
 function renderTeach() {
   const bins = $('bins'); bins.innerHTML = '';
   for (const c of CLS) {
-    const b = el('div', 'pbin' + (bin() === c ? ' on' : ''));
-    b.style.setProperty('--c', colorOf(c));
-    b.innerHTML = `<span class="cnt">${phCount(c)} / ${RULES.MAX_PHOTOS}</span><span class="name">${TASK.classes[c]}</span><div class="ph"></div>`;
-    b.onclick = () => { S.bin[TASK.id] = c; renderTeach(); save(); };
-    for (const ph of PHOTOS.filter(p => p.cls === c)) {
-      const im = el('img'); im.src = ph.img; im.alt = '照片'; im.title = '拿掉這張';
-      im.onclick = e => { e.stopPropagation(); PHOTOS = PHOTOS.filter(p => p !== ph); syncPhotos(); telEdit(); renderTeach(); checkReady(); };
-      b.querySelector('.ph').append(im);
+    const b = el('div', 'pbin' + (bin() === c ? ' on' : '')); b.style.setProperty('--c', colorOf(c));
+    if (TASK.perItem) { // 題目 1：籃子裡直接列出每一樣東西、各拍了幾張
+      b.innerHTML = `<span class="name">${TASK.classes[c]}</span>`;
+      for (const id of STUDIO ? STUDIO.ids : []) {
+        const mine = PHOTOS.filter(p => p.pose.p === id && p.cls === c); if (STUDIO.props[id].cls !== c && !mine.length) continue;
+        const row = el('div', 'item' + (STUDIO.state.prop === id ? ' on' : ''));
+        const pick = el('button', 'pick1', `<img src="${thumbOf(id)}" alt=""><span>${esc(STUDIO.props[id].name)}<small>${itemCount(id)} / ${TASK.perItem}</small></span>`);
+        pick.dataset.p = id; pick.onclick = () => { stopBurst(); S.bin[TASK.id] = STUDIO.props[id].cls; STUDIO.setProp(id); renderTeach(); save(); };
+        const ph = el('div', 'ph'); for (const p of mine) ph.append(photoImg(p));
+        row.append(pick, ph); b.append(row);
+      }
+    } else {
+      b.innerHTML = `<span class="cnt">${phCount(c)} / ${RULES.MAX_PHOTOS}</span><span class="name">${TASK.classes[c]}</span><div class="ph"></div>`;
+      b.onclick = () => { stopBurst(); S.bin[TASK.id] = c; renderTeach(); save(); };
+      for (const ph of PHOTOS.filter(p => p.cls === c)) b.querySelector('.ph').append(photoImg(ph));
     }
     bins.append(b);
   }
 }
 function syncPhotos() { S.ph[TASK.id] = PHOTOS.map(p => ({ cls: p.cls, pose: p.pose })); save(); }
-$('snap').onclick = async () => {
-  const c = bin();
-  if (phCount(c) >= RULES.MAX_PHOTOS) { toast(`「${TASK.classes[c]}」最多 ${RULES.MAX_PHOTOS} 張，點照片可以拿掉一些。`); return; }
-  let shot;
-  if (isHouse()) { if (!STAGE || !houseOn) return; const ps = STAGE.photoPose(); shot = STAGE.shootPerson(ps, shotOf(ps.s)); }
-  else { if (!STUDIO) return; shot = STUDIO.capture(); const vf = document.querySelector('.vf'); vf.classList.remove('flash'); void vf.offsetWidth; vf.classList.add('flash'); }
-  const ph = { cls: c, pose: shot.pose, img: shot.img, n: ++photoN };
-  PHOTOS.push(ph); syncPhotos(); telEdit(); renderTeach();
-  try { ph.vec = await VIS.embed(shot.rgba); } catch (e) { toast('機甲的眼睛還沒準備好：' + e.message, 5000); }
-  checkReady();
+const camReady = () => isHouse() ? !!(STAGE && houseOn) : !!STUDIO;
+const curCls = () => isHouse() ? bin() : STUDIO.props[STUDIO.state.prop].cls;
+const room4 = () => isHouse() ? RULES.MAX_PHOTOS - phCount(bin()) : TASK.perItem - itemCount(STUDIO.state.prop); // 還能拍幾張
+function fullMsg() { toast(isHouse() ? `「${TASK.classes[bin()]}」最多 ${RULES.MAX_PHOTOS} 張，點照片可以拿掉一些。` : `「${STUDIO.props[STUDIO.state.prop].name}」最多 ${TASK.perItem} 張，點照片可以拿掉一些。`); }
+function takeOne() {
+  let shot; const cls = curCls();
+  if (isHouse()) { const ps = STAGE.photoPose(); shot = STAGE.shootPerson(ps, shotOf(ps.s)); } else shot = STUDIO.capture();
+  const vf = document.querySelector((isHouse() ? '#houseView' : '#studioView') + ' .vf'); vf.classList.remove('flash'); void vf.offsetWidth; vf.classList.add('flash');
+  PHOTOS.push({ cls, pose: shot.pose, img: shot.img, rgba: shot.rgba, n: ++photoN }); syncPhotos(); telEdit(); renderTeach();
+}
+$('snap').onclick = () => { if (!camReady()) return; if (room4() <= 0) { fullMsg(); return; } takeOne(); if (!burst) embedAll(); };
+
+/* 連拍：按下後，角度或距離變得夠多就自動拍一張。題目 2 一次最多 5 張，留位子給別的房間 */
+let burst = null;
+const dirOf = p => [Math.cos(p.el) * Math.sin(p.az), Math.sin(p.el), Math.cos(p.el) * Math.cos(p.az)];
+const differs = (a, b) => { const u = dirOf(a), v = dirOf(b); return Math.acos(Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])) > 0.33 || Math.abs(Math.log(a.k / b.k)) > 0.28; };
+function stopBurst() { if (!burst) return; clearInterval(burst.t); burst = null; $('burst').textContent = '連拍'; $('burst').classList.remove('rec'); embedAll(); }
+$('burst').onclick = () => {
+  if (burst) { stopBurst(); return; }
+  if (!camReady()) return; if (room4() <= 0) { fullMsg(); return; }
+  const poseNow = () => isHouse() ? STAGE.photoPose() : STUDIO.pose();
+  burst = { shots: [], left: isHouse() ? 5 : TASK.perItem }; $('burst').textContent = '停止連拍'; $('burst').classList.add('rec');
+  const tick = () => {
+    if (!burst) return; if (!camReady()) { stopBurst(); return; }
+    const p = poseNow(); if (burst.shots.some(q => !differs(p, q))) return;
+    burst.shots.push(p); takeOne(); if (--burst.left <= 0 || room4() <= 0) stopBurst();
+  };
+  burst.t = setInterval(tick, 80); tick();
 };
+
+/* ---------- 考考機甲：每次都考同一份 18 題，補拍之後才比得出有沒有進步 ---------- */
+const QSET = {};
+async function quizSet() {
+  const id = TASK.id; if (QSET[id]) return QSET[id];
+  const R = rng(4242), out = [];
+  if (isHouse()) {
+    const st = await openStage(), per = {}, list = [];
+    for (let i = 0; i < 400 && list.length < 18; i++) { const ev = makeT2(R); if ((per[ev.cls] || 0) >= 6) continue; per[ev.cls] = (per[ev.cls] || 0) + 1; list.push(ev); }
+    list.sort((a, b) => CLS.indexOf(a.cls) - CLS.indexOf(b.cls));
+    for (const ev of list) { const s = st.lookPerson(ev); out.push({ img: s.img, rgba: s.rgba, cls: ev.cls, key: ev.grandma.pose, room: ev.room, name: `${ROOM_NAME[ev.room]}，${POSE_NAME[ev.grandma.pose]}` }); }
+    if (houseOn) st.photoMode({ ...shotOf(S.shot), light: S.light });
+  } else {
+    const st = await openStudio();
+    for (const p of st.ids) for (let k = 0; k < 3; k++) { const s = st.shoot(st.randomPose(R, p)); out.push({ img: s.img, rgba: s.rgba, cls: st.props[p].cls, key: p, name: st.props[p].name }); }
+  }
+  for (const q of out) { q.vec = await VIS.embed(q.rgba); q.rgba = null; }
+  return (QSET[id] = out);
+}
+// 錯最多的那一種：照片太少就叫他補拍，照片夠了就看少了哪種變化
+function quizTip(rs) {
+  const bad = {}; for (const r of rs) if (!r.ok) bad[r.q.key] = (bad[r.q.key] || 0) + 1;
+  const num = k => isHouse() ? PHOTOS.filter(p => shotOf(p.pose.s)?.pose === k).length : itemCount(k);
+  const k = Object.keys(bad).sort((a, b) => bad[b] - bad[a] || num(a) - num(b))[0];
+  if (!k) return '全部認對了！可以去編程式了。';
+  const n = num(k), nm = isHouse() ? POSE_NAME[k] : STUDIO.props[k].name, head = `「${nm}」答錯 ${bad[k]} 題，`;
+  if (!n) return head + '因為還沒有拍過它。';
+  if (n < 5) return head + `現在只有 ${n} 張照片，再多拍幾張。`;
+  const ps = PHOTOS.filter(p => isHouse() ? shotOf(p.pose.s)?.pose === k : p.pose.p === k).map(p => p.pose), kinds = f => new Set(ps.map(f)).size;
+  if (isHouse()) { const no = Object.keys(LIGHT_OF).find(l => l !== 'day' && !ps.some(p => p.light === l)); return head + (no ? `「${LIGHT_OF[no]}」的燈光也拍幾張。` : '換沒拍過的角度再拍幾張。'); }
+  if (k !== 'remote' && kinds(p => p.lie ? 1 : 0) < 2) return head + (ps[0].lie ? '直立的樣子也拍幾張。' : '倒下的樣子也拍幾張。');
+  if (kinds(p => p.light) < 2) return head + '換個燈光再拍幾張。';
+  return head + '拿掉幾張很像的，換遠一點、近一點的角度再拍。';
+}
+function renderQuiz(rs) {
+  const box = $('quizBox'), h = (S.quiz && S.quiz[TASK.id]) || []; box.innerHTML = '';
+  if (!h.length) return;
+  const q = el('div', 'qz2');
+  if (rs) {
+    const ok = rs.filter(r => r.ok).length;
+    q.append(el('div', 'ans', `${rs.length} 題答對 ${ok} 題`), el('p', 'tip', esc(quizTip(rs))));
+    const grid = el('div', 'qgrid'), det = el('div', 'det');
+    const show = r => {
+      for (const t of grid.children) t.classList.toggle('on', t.r === r);
+      det.innerHTML = `<div class="bars">${CLS.map(c => `<div style="--c:${colorOf(c)}"><span>${TASK.classes[c]}</span><b><i style="width:${r.g.votes[c] || 0}%"></i></b><span>${r.g.votes[c] || 0}</span></div>`).join('')}</div>
+        <div>其實是<b>${esc(r.q.name)}</b>，機甲說是<b>${r.g.label ? TASK.classes[r.g.label] : '不知道'}</b>。</div>
+        <div class="near">最像的照片：${r.g.near.map(n => `<img src="${n.p.img}" alt="">`).join('')}</div>`;
+    };
+    for (const r of rs) { const t = el('button', r.ok ? 'ok' : 'no', `<img src="${r.q.img}" alt="${esc(r.q.name)}"><i>${r.ok ? '✓' : '✗'}</i>`); t.r = r; t.onclick = () => show(r); grid.append(t); }
+    q.append(grid, det); show(rs.find(r => !r.ok) || rs[0]);
+  }
+  q.append(el('div', 'hist', `<b>每次測驗的進步</b><div>${h.map(x => `<span><em>${x.p}%</em><i style="height:${Math.max(3, x.p * 0.5)}px"></i><small>${x.n} 張</small></span>`).join('')}</div>`));
+  box.append(q);
+}
 $('quiz').onclick = async () => {
   if (!PHOTOS.length) { toast('先拍幾張照片教機甲。'); return; }
-  $('quiz').disabled = true;
+  stopBurst(); const task = TASK.id; $('quiz').disabled = true; $('quiz').textContent = '考試中…';
   try {
-    let shot, real;
-    if (isHouse()) { // 隨機一個狀況：可能是沒拍過的房間或姿勢
-      const st = await openStage(), ev = makeT2(Math.random); shot = st.lookPerson(ev);
-      real = `${TASK.classes[ev.cls]}（${ROOM_NAME[ev.room]}${POSE_NAME[ev.grandma.pose]}）`;
-      if (houseOn) st.photoMode({ ...shotOf(S.shot), light: S.light });
-    } else { const st = STUDIO, ps = st.randomPose(); shot = st.shoot(ps); real = st.props[ps.p].name; }
-    const vec = await VIS.embed(shot.rgba);
-    const g = VIS.guess(vec, PHOTOS.filter(p => p.vec));
-    const bars = CLS.map(c => `<div style="--c:${colorOf(c)}"><span>${TASK.classes[c]}</span><b><i style="width:${g.votes[c] || 0}%"></i></b><span>${g.votes[c] || 0}</span></div>`).join('');
-    $('quizBox').innerHTML = `<div class="qz"><img class="big" src="${shot.img}" alt="考題"><div>
-      <div class="ans">機甲說：${g.label ? `這是「${TASK.classes[g.label]}」` : '不知道'}</div>
-      <div class="bars">${bars}</div>
-      <div>其實是：<b>${esc(real)}</b></div>
-      <div class="near">最像的照片：${g.near.map(n => `<img src="${n.p.img}" alt="">`).join('')}</div></div></div>`;
-  } catch (e) { toast('機甲的眼睛還沒準備好：' + e.message, 5000); }
-  $('quiz').disabled = false;
+    await new Promise(r => setTimeout(r, 30)); await embedAll();
+    const qs = await quizSet(), ph = PHOTOS.filter(p => p.vec);
+    if (task === TASK.id && ph.length) {
+      const rs = qs.map(q => { const g = VIS.guess(q.vec, ph); return { q, g, ok: g.label === q.cls }; });
+      const x = { n: ph.length, p: Math.round(100 * rs.filter(r => r.ok).length / rs.length) }, h = S.quiz[task] = S.quiz[task] || [], last = h[h.length - 1];
+      if (!last || last.n !== x.n || last.p !== x.p) h.push(x); if (h.length > 8) h.splice(0, h.length - 8);
+      save(); renderQuiz(rs);
+    }
+  } catch (e) { toast('考試沒有成功：' + e.message, 5000); }
+  $('quiz').disabled = false; $('quiz').textContent = '考考機甲';
 };
 
 /* ---------- 2 編程式 ---------- */
