@@ -96,6 +96,17 @@ shirt = next(o for o in bpy.data.objects if 'basic_tuc' in o.name)
 pants = next(o for o in bpy.data.objects if 'wool_pants' in o.name)
 hair = bpy.data.objects['HairFitted_oldman']
 shoes = next(o for o in bpy.data.objects if 'shoes03' in o.name)
+# 鞋子裡面的腳掌皮膚刪掉：不然擺姿勢時皮膚會從鞋面穿出來（破圖）
+def hide_feet_in_shoes():
+    import bmesh as _bm
+    gi = {g.index for g in BODY.vertex_groups if g.name.split('_')[0] in ('foot', 'ball') or g.name.startswith(('toe', 'big_toe', 'thumb_toe'))}
+    top = max(v.co.z for v in shoes.data.vertices) - 0.02  # 鞋口下面一點
+    bm = _bm.new(); bm.from_mesh(BODY.data); dl = bm.verts.layers.deform.active; kill = []
+    for v in bm.verts:
+        w = sum(x for k, x in v[dl].items() if k in gi)
+        if w > 0.5 and v.co.z < top: kill.append(v)
+    _bm.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(BODY.data); bm.free(); print('FEET removed', len(kill))
+hide_feet_in_shoes()
 shirt.data.materials.clear(); shirt.data.materials.append(mat('Grandma_Blouse', None, 0.8, floral()))
 # 碎花縮小一點：把衣服的 UV 放大 3.4 倍（貼圖是無縫的）
 for l in shirt.data.uv_layers.active.data: l.uv = l.uv * 3.4
@@ -203,17 +214,29 @@ def low_all(pred):
             if pred(p) and p.z < lo: lo = p.z
         e.to_mesh_clear()
     return lo
+def legs_straight(spread=0.05):
+    """兩腿先擺直、併攏（原本的模型站姿兩腿張開，直接拿來擺姿勢會變外八、褲襠拉破）"""
+    foot = {s: bdir('foot_' + s) for s in 'lr'}
+    for s, sx in (('l', 1), ('r', -1)):
+        aim('thigh_' + s, (sx * spread, 0.0, -1)); aim('calf_' + s, (sx * spread * 0.5, 0.03, -1)); aim('foot_' + s, foot[s])
+def pose_stand():  # 站著：兩腳併攏、手臂自然垂下、身體微微前傾
+    reset(); legs_straight(0.045); stoop(0.35)
+    for s, sx in (('l', 1), ('r', -1)):
+        aim('upperarm_' + s, (sx * 0.14, 0.03, -1)); aim('lowerarm_' + s, (sx * 0.06, -0.28, -0.96))
+        fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x, fa.y * 0.6, fa.z)); relax_hand(s, 0.3)
+    rot('head', X, 4)
 def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳底平放在地上，雙手放鬆擱在大腿上
     reset(); bpy.context.view_layer.update()
     global REST_ANKLE, REST_FOOT
     REST_ANKLE = max((A.matrix_world @ PB['foot_' + s].head).z for s in 'lr')  # 站著時腳踝的高度＝腳底踩地
     REST_FOOT = {s: bdir('foot_' + s) for s in 'lr'}
+    legs_straight()
     hl, hr = PB['thigh_l'].head, PB['thigh_r'].head
     rot('pelvis', Z, -math.degrees(math.atan2(hl.y - hr.y, hl.x - hr.x)))  # 原本的模型骨盆有點斜，先擺正
     stoop(0.6)
     def legs(tilt, fwd):
         for s, sx in (('l', 1), ('r', -1)):
-            aim('thigh_' + s, (sx * 0.1, -1, -tilt))
+            aim('thigh_' + s, (sx * 0.03, -1, -tilt))  # 膝蓋不要張太開
             aim('calf_' + s, (sx * 0.04, -math.sin(math.radians(fwd)), -math.cos(math.radians(fwd))))
             aim('foot_' + s, REST_FOOT[s])
     legs(0.06, 6)  # 大腿微微往膝蓋低一點、小腿稍微往前；之後 bake 會把整個人往下放到腳底貼地
@@ -225,7 +248,7 @@ def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳�
         fa = bdir('lowerarm_' + s); aim('hand_' + s, Vector((fa.x * 0.5, fa.y, -0.35)))  # 手掌順著前臂、微微往下貼著腿
         relax_hand(s)
 def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手臂貼著身體、手放在肚子旁邊
-    reset()
+    reset(); legs_straight(0.06)
     for s, sx in (('l', 1), ('r', -1)):
         aim('upperarm_' + s, (sx * 0.2, -0.05, -1)); aim('lowerarm_' + s, (-sx * 0.25, -0.75, -0.6))
         fa = bdir('lowerarm_' + s); aim('hand_' + s, fa); relax_hand(s, 0.3)
@@ -245,7 +268,7 @@ def settle(bone, side, target=0.015, axis=(1, 0, 0), part='hand_'):
         rot(bone, axis, 2); d2 = hand_low(side, part) - target
         if abs(d2) > abs(d): rot(bone, axis, -4)
 def pose_fallen():  # 跌倒在地上：側躺、膝蓋彎、一隻手往前伸（先擺四肢，最後整個人倒向側邊）
-    reset()
+    reset(); legs_straight()
     rot('thigh_l', X, -45); rot('calf_l', X, 70); rot('thigh_r', X, -20); rot('calf_r', X, 35)
     rot('upperarm_r', X, -80); rot('lowerarm_r', X, -15); rot('upperarm_l', X, -40); rot('lowerarm_l', X, -70)
     rot('spine_03', X, 10); rot('head', X, -10)
@@ -257,9 +280,9 @@ def region_low(pred):
     pts = [W @ v.co for v in m.vertices]; e.to_mesh_clear()
     sel = [p.z for p in pts if pred(p)]; return min(sel) if sel else 9
 def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手撐地、一手扶膝蓋
-    reset()
+    reset(); legs_straight(0.08)
     for s, sx in (('l', 1), ('r', -1)):
-        rot('thigh_' + s, X, -80); rot('calf_' + s, X, 14 if s == 'l' else 38); rot('thigh_' + s, Y, sx * 10)
+        rot('thigh_' + s, X, -80); rot('calf_' + s, X, 14 if s == 'l' else 38); rot('thigh_' + s, Y, sx * 4)
     rot('spine_01', X, -10); rot('spine_03', X, 8); rot('head', X, 6)
     rot('upperarm_r', X, 30); rot('upperarm_r', Y, -20); rot('lowerarm_r', X, 8)
     rot('upperarm_l', X, -38); rot('lowerarm_l', X, -30)
@@ -291,7 +314,9 @@ def bake(name, poser, frames=120, breathe=1.0):
     return act
 info = {}
 acts = {}
-for nm, fn in (('Sit', pose_sit), ('Lie', pose_lie), ('Fallen', pose_fallen), ('FallenSit', pose_fallen_sit)):
+# 站著、走路：原本模型的動作是男性老人的外八站姿，換成自己擺的站姿（網頁目前沒有用到走路）
+for a in [a for a in bpy.data.actions if a.name in ('Idle', 'Walk')]: bpy.data.actions.remove(a)
+for nm, fn in (('Idle', pose_stand), ('Walk', pose_stand), ('Sit', pose_sit), ('Lie', pose_lie), ('Fallen', pose_fallen), ('FallenSit', pose_fallen_sit)):
     acts[nm] = bake(nm, fn)
 # 坐姿時臀部的高度（網頁用來對齊椅子）
 A.animation_data.action = acts['Sit']; sc.frame_set(0)

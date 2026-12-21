@@ -240,7 +240,7 @@ bx0, bx1, by0 = cx - 0.8, cx + 0.8, RD - 2.1
 box('BedFrame', bx0, by0, 0.1, bx1, RD - 0.08, 0.38, M['teak'], bevel=0.02)
 box('Headboard', bx0 - 0.04, RD - 0.14, 0, bx1 + 0.04, RD - 0.06, 1.05, M['teak'], bevel=0.02)
 blob('Mattress', ((bx0 + bx1) / 2, (by0 + RD - 0.1) / 2, 0.47), (1.55, 1.98, 0.2), M['sheet'], bevel=0.05)
-blob('Quilt', ((bx0 + bx1) / 2, by0 + 0.12, 0.61), (1.62, 0.24, 0.1), M['quilt'], bevel=0.04)  # 棉被折好放在床尾
+blob('Quilt', ((bx0 + bx1) / 2, by0 + 0.1, 0.61), (1.62, 0.2, 0.1), M['quilt'], bevel=0.04)  # 棉被折好放在床尾
 for dx in (-0.4, 0.4): blob('Pillow', (cx + dx, RD - 0.38, 0.62), (0.6, 0.36, 0.13), M['sheet'], bevel=0.06)
 anchor('Bed_Top', cx, by0 + 1.0, 0.58, 0.0)  # 躺著：頭朝後牆
 for x in (bx0, bx1): box('BedLeg', x - 0.03, by0, 0, x + 0.03, by0 + 0.06, 0.1, M['teak'])
