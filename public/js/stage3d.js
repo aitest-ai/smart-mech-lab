@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeShooter, aim, setOnSurface } from './capture.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const M = '/models/';
 const loader = new GLTFLoader();
@@ -177,6 +178,7 @@ export async function createStage(container) {
     if (fast) return;
     if (act === 'remind') { parts.tray.visible = true; await Promise.all([pose(parts.armR, -1.25, 450), pose(parts.foreR, -0.35, 450)]); await sleep(350); }
     else if (act === 'ask') { await Promise.all([tilt(parts.head, 0.22), pose(parts.armL, -0.9), pose(parts.foreL, -0.9)]); await sleep(400); }
+    else if (act === 'call') { setFace('ask'); await Promise.all([pose(parts.armR, -2.4, 400), pose(parts.foreR, -1.4, 400)]); await sleep(600); } // 手放到耳邊打電話
     else { await tilt(parts.head, 0); await sleep(150); }
   }
   async function showOutcome(out, fast) {
@@ -214,6 +216,43 @@ export async function createStage(container) {
     aim(povCam, c, az, it.el, it.k * I.radius, I.radius);
   }
   let povShow = false;
+  // ---------- 看人：機甲相機對焦在阿嬤身上（用骨架的關節位置算出她佔多大） ----------
+  function granBox() {
+    mixer.update(0.0001); gran.updateMatrixWorld(true);
+    const b = new THREE.Box3(), v = new THREE.Vector3();
+    gran.traverse(o => { if (o.isBone) b.expandByPoint(o.getWorldPosition(v)); });
+    return b.expandByScalar(0.12);
+  }
+  const PERSON_BG = new THREE.Color('#8f8a82');
+  function shootPersonOnly() { // 機甲先找到人、把人框出來，只看阿嬤的姿勢（背景不會干擾）
+    const keep = [house.visible, robot.visible, scene.background], vis = [];
+    for (const k in items) { vis.push(items[k].node.visible); items[k].node.visible = false; }
+    house.visible = false; robot.visible = false; scene.background = PERSON_BG;
+    const out = shooter(scene, povCam);
+    [house.visible, robot.visible, scene.background] = keep; let i = 0; for (const k in items) items[k].node.visible = vis[i++];
+    return out;
+  }
+  function aimPerson(ps, spotName) {
+    const b = granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    const spot = A[spotName] ? A[spotName].p : camera.position, az = Math.atan2(spot.x - c.x, spot.z - c.z) + (ps.daz || 0);
+    aim(povCam, c, az, ps.el, ps.k * r, r * 0.9);
+  }
+  // ---------- 拍照模式（題目 2）：在阿嬤家裡繞著阿嬤拖曳換角度 ----------
+  let orbit = null, photoShot = null;
+  function photoMode(shot) {
+    if (!shot) { if (orbit) { orbit.dispose(); orbit = null; } photoShot = null; robot.visible = true; setLight('day'); fitCamera(); return; }
+    photoShot = shot; robot.visible = false; placeItem(null); grandma(shot.pose, shot.at); setLight(shot.light || 'day');
+    const b = granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    if (!orbit) { orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.enablePan = false; orbit.rotateSpeed = 0.7; }
+    orbit.target.copy(c); orbit.minDistance = r * 1.2; orbit.maxDistance = r * 4.2;
+    orbit.minPolarAngle = 0.15; orbit.maxPolarAngle = 1.45; orbit.minAzimuthAngle = -1.25; orbit.maxAzimuthAngle = 1.25; // 只能從房間開放的那一面拍，不會穿進牆裡
+    const d = r * 2.4; camera.fov = 45; camera.position.set(c.x + d * Math.sin(0.3) * Math.cos(0.5), c.y + d * Math.sin(0.5), c.z + d * Math.cos(0.3) * Math.cos(0.5));
+    camera.updateProjectionMatrix(); orbit.update(); photoShot.c = c; photoShot.r = r;
+  }
+  function photoPose() { // 目前的相機位置 → 拍攝參數（方位角、仰角、距離倍數）
+    const c = photoShot.c, v = camera.position.clone().sub(c), d = v.length();
+    return { s: photoShot.id, az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / photoShot.r).toFixed(3), light: photoShot.light || 'day' };
+  }
   // 時段燈光：白天、傍晚（暖色、斜射）、昏暗
   const LIGHT = { day: ['#fff6e6', 1.3, '#fff1dc', 2.2, [-3, 9, 7]], warm: ['#ffe2bd', 0.75, '#ffbf7a', 1.6, [-8, 3.5, 5]], dim: ['#c9d3e6', 0.38, '#ffd9a8', 0.55, [-3, 9, 7]] };
   function setLight(k = 'day') { const L = LIGHT[k] || LIGHT.day; hemi.color.set(L[0]); hemi.intensity = L[1]; sun.color.set(L[2]); sun.intensity = L[3]; sun.position.set(...L[4]); }
@@ -223,11 +262,12 @@ export async function createStage(container) {
   function frame() {
     if (!running) return;
     const dt = Math.min(0.05, clock.getDelta()); faceT += dt;
-    mixer.update(dt); placeCamera(dt);
+    mixer.update(dt); if (orbit) orbit.update(); else placeCamera(dt);
     if (faceName === 'look' && faceT - lastFace > 0.05) { lastFace = faceT; drawFace(faceCanvas.getContext('2d'), faceName, faceT); faceTex.needsUpdate = true; }
     renderer.render(scene, povShow ? povCam : camera); requestAnimationFrame(frame);
   }
-  fitCamera(); new ResizeObserver(fitCamera).observe(container);
+  let ro = new ResizeObserver(() => { if (!orbit) fitCamera(); else { const w = container.clientWidth || 640, h = container.clientHeight || 300; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } });
+  fitCamera(); ro.observe(container);
 
   const api = {
     scene, camera, renderer, anchors: A, info,
@@ -241,18 +281,35 @@ export async function createStage(container) {
       return out;
     },
     clearItems() { placeItem(null); setLight('day'); },
+    /** 機甲看人（題目 2）：ev.person = { el, k, daz, light } */
+    lookPerson(ev) {
+      placeItem(null); grandma(ev.grandma.pose, ev.grandma.at); setLight(ev.person.light); aimPerson(ev.person, ev.spot);
+      return shootPersonOnly();
+    },
+    /** 把 3D 畫面搬到另一個框裡（教機甲和出任務共用同一個舞台） */
+    attach(el) { if (el === container) return; ro.unobserve(container); container = el; el.append(renderer.domElement); ro.observe(el); if (!orbit) fitCamera(); },
+    photoMode, photoPose,
+    /** 用拍攝參數重拍一張（拍照模式用；shot 是拍照場景） */
+    shootPerson(ps, shot) {
+      const keepCam = camera.position.clone(); grandma(shot.pose, shot.at); setLight(ps.light || shot.light || 'day'); placeItem(null);
+      const b = granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+      aim(povCam, c, ps.az, ps.el, ps.k * r, r * 0.9);
+      const out = shootPersonOnly();
+      if (photoShot) { grandma(photoShot.pose, photoShot.at); setLight(photoShot.light || 'day'); camera.position.copy(keepCam); }
+      return { ...out, pose: ps };
+    },
     reset() { R.pos.copy(A.Robot_Home.p); R.yaw = 0.35; // 待命時面向鏡頭
       restArms(); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
     /** 播一個狀況：開到那間房間，看、做動作、顯示結果。onSee/onAct 讓網頁更新文字 */
     async playEvent(ev, { fast = false, onSee, onAct } = {}) {
       restArms();
       if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at);
-      placeItem(ev.item);
+      placeItem(ev.item); if (ev.person) setLight(ev.person.light);
       await driveTo(ev.spot, fast);
       setFace('look'); onSee && onSee();
       if (!fast) {
-        if (api.pov && ev.item) { // 機甲視角：切到機甲的相機看一下（畫面比較寬，左右多看到一點，不會變形）
-          aimPov(ev.item); const el = renderer.domElement; povCam.aspect = (el.clientWidth || 2) / (el.clientHeight || 1); povCam.updateProjectionMatrix();
+        if (api.pov && (ev.item || ev.person)) { // 機甲視角：切到機甲的相機看一下（畫面比較寬，左右多看到一點，不會變形）
+          if (ev.item) aimPov(ev.item); else aimPerson(ev.person, ev.spot); const el = renderer.domElement; povCam.aspect = (el.clientWidth || 2) / (el.clientHeight || 1); povCam.updateProjectionMatrix();
           povShow = true; await sleep(1500); povShow = false; povCam.aspect = 1; povCam.updateProjectionMatrix();
         }
         else await sleep(700);

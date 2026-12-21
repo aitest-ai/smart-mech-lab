@@ -90,8 +90,12 @@ function opsDiff(a, b) {
   new Set([...Object.keys(A), ...Object.keys(Bo)]).forEach(k => { const d = (Bo[k] || 0) - (A[k] || 0); if (d) out.push([k, d]); });
   return out.sort((x, y) => y[1] - x[1]).map(([k, d]) => `<span class="tag ${d > 0 ? 'add' : 'del'}">${d > 0 ? '+' : ''}${d} ${esc(opName(k))}</span>`).join('') || '<span class="mute">積木種類沒變（可能是改了數字或順序）</span>';
 }
-const exCount = r => r && r.ex ? Object.values(r.ex).reduce((a, l) => a + l.length, 0) : 0;
-const exDiff = (a, b) => { if (!a || !b || !a.ex || !b.ex) return ''; const A = new Set(Object.entries(a.ex).flatMap(([c, l]) => l.map(i => c + ':' + i))), B = new Set(Object.entries(b.ex).flatMap(([c, l]) => l.map(i => c + ':' + i))); const add = [...B].filter(x => !A.has(x)).length, del = [...A].filter(x => !B.has(x)).length; return add || del ? `範例換了 ${Math.max(add, del)} 張` : '範例沒變'; };
+// 照片數：新版記在 photos（數字，或每一類幾張），舊版記在 ex（圖卡）
+const exCount = r => !r ? 0 : typeof r.photos === 'number' ? r.photos : r.photos ? Object.values(r.photos).reduce((a, n) => a + n, 0) : r.ex ? Object.values(r.ex).reduce((a, l) => a + l.length, 0) : 0;
+const TASK_NAME = { t1: '題目 1', t2: '題目 2' };
+// 學生的作品：新版每一題一個，存成 { __multi: 1, t1: …, t2: … }
+const projectsOf = raw => { if (!raw) return {}; if (raw.startsWith('{"__multi"')) { try { const o = JSON.parse(raw); delete o.__multi; return o; } catch (e) { return {}; } } return { t1: raw }; };
+const exDiff = (a, b) => { if (!a || !b) return ''; if (!a.ex || !b.ex) { const x = exCount(a), y = exCount(b); return x === y ? '照片數沒變' : `照片 ${x} → ${y} 張`; } const A = new Set(Object.entries(a.ex).flatMap(([c, l]) => l.map(i => c + ':' + i))), B = new Set(Object.entries(b.ex).flatMap(([c, l]) => l.map(i => c + ':' + i))); const add = [...B].filter(x => !A.has(x)).length, del = [...A].filter(x => !B.has(x)).length; return add || del ? `範例換了 ${Math.max(add, del)} 張` : '範例沒變'; };
 async function openDetail(id) {
   tab('detail'); $('detail').innerHTML = '<div class="card">載入中…</div>';
   const d = await api('t/student?id=' + id), u = d.user;
@@ -102,17 +106,17 @@ async function openDetail(id) {
   const verHtml = vs.map((v, i) => {
     const prev = vs[i - 1], gap = prev ? Math.round((v.created_at - prev.created_at) / 1000) : null;
     const kind = { test: '練習場', exam: '<b style="color:var(--ok)">檢定</b>', paint: '外觀' }[v.kind] || v.kind;
-    return `<details class="ver"><summary><span class="mono mute">#${i + 1}</span><span>${fmt(v.created_at)}</span>${gap != null ? `<span class="mute">（距上一次 ${gap < 120 ? gap + ' 秒' : Math.round(gap / 60) + ' 分'}）</span>` : ''}<span>${kind}</span>${res(v)}<span class="mute">${v.stats ? v.stats.total + ' 塊積木' : ''}・${exCount(v.result)} 張範例</span></summary>
+    return `<details class="ver"><summary><span class="mono mute">#${i + 1}</span><span>${fmt(v.created_at)}</span>${gap != null ? `<span class="mute">（距上一次 ${gap < 120 ? gap + ' 秒' : Math.round(gap / 60) + ' 分'}）</span>` : ''}<span>${kind}</span>${v.result && TASK_NAME[v.result.task] ? `<span class="tag">${TASK_NAME[v.result.task]}</span>` : ''}${res(v)}<span class="mute">${v.stats ? v.stats.total + ' 塊積木' : ''}・${exCount(v.result)} 張照片</span></summary>
       <div><div style="margin:4px 0">${prev ? '和上一次比：' + opsDiff(prev.stats, v.stats) + ' <span class="tag">' + exDiff(prev.result, v.result) + '</span>' : '第一次'}</div><div>${v.stats ? [...AI.filter(c => v.stats.ai && v.stats.ai[c]), ...CONCEPTS.filter(c => v.stats.concepts && v.stats.concepts[c])].map(c => `<span class="tag">${c}</span>`).join('') : ''}</div><button class="btn sm" data-view="${v.id}">看這一次的積木</button></div></details>`;
   }).reverse().join('');
-  $('detail').innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${esc(u.name)} <span class="mute">${esc(u.cls)}・${esc(u.login || '')}</span></h2><span class="sp"></span>${d.project ? '<button class="btn" id="viewCur">看目前的程式</button>' : ''}</div>
+  $('detail').innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">${esc(u.name)} <span class="mute">${esc(u.cls)}・${esc(u.login || '')}</span></h2><span class="sp"></span>${Object.keys(projectsOf(d.project)).map(t => `<button class="btn" data-cur="${t}">看${TASK_NAME[t] || t}目前的程式</button>`).join(' ')}</div>
     <div class="kpi" style="margin-top:10px"><div><span class="mute">投入時間</span><b>${mins(sum('active_ms'))} 分</b></div><div><span class="mute">修改次數</span><b>${sum('edits')}</b></div><div><span class="mute">練習場</span><b>${sum('tests')} 次</b></div><div><span class="mute">檢定</span><b>${exams.length} 次</b></div><div><span class="mute">檢定最高分</span><b>${exams.length ? best : '–'}</b></div></div></div>
     <div class="grid2"><div class="card"><h2>每一次出任務（${vs.length}）</h2>${verHtml || '<p class="mute">還沒有出過任務</p>'}</div>
     <div><div class="card"><h2>每天的投入</h2><table><tr><th>日期</th><th class="num">投入（分）</th><th class="num">修改</th><th class="num">練習場</th><th class="num">檢定</th></tr>${d.tel.map(t => `<tr><td>${t.day}</td><td class="num">${mins(t.active_ms)}</td><td class="num">${t.edits}</td><td class="num">${t.tests}</td><td class="num">${t.uploads}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">沒有紀錄</td></tr>'}</table></div></div></div>`;
   $('detail').onclick = async e => {
     const b = e.target.closest('[data-view]');
     if (b) { const r = await api('t/version?id=' + b.dataset.view); return viewProject(r.version.project, `${u.name}・${fmt(r.version.created_at)}`); }
-    if (e.target.id === 'viewCur') viewProject(d.project, `${u.name}・目前的程式`);
+    const c = e.target.closest('[data-cur]'); if (c) viewProject(projectsOf(d.project)[c.dataset.cur], `${u.name}・${TASK_NAME[c.dataset.cur] || ''}目前的程式`);
   };
 }
 // 在教師後台打開 Scratch 看學生的積木（改了也不會存回去）

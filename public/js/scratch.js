@@ -3,7 +3,7 @@ const ed = { vm: null, ready: null, host: null, store: null, onChange: null };
 export const editor = ed;
 
 const COLOR = { color1: '#2f8f8a', color2: '#267873', color3: '#1f6b67' };
-const CLS = ['藥盒', '零食罐', '其他'];
+let CLS = ['阿嬤的藥', '零食', '其他東西']; // 「看到的是」選單：跟著目前的題目換
 const PARTS = ['機身', '底盤', '眼睛', '徽章'];
 
 // 智慧機甲擴充積木。按綠旗時機甲不會真的出任務，所以這裡只回傳示範用的數值
@@ -17,22 +17,23 @@ class MechExtension {
         { opcode: 'whenEvent', blockType: 'hat', text: '當機甲發現狀況', isEdgeActivated: false },
         { opcode: 'whenStart', blockType: 'hat', text: '當一天開始', isEdgeActivated: false },
         '---',
-        cmd('remind', '提醒吃藥並遞上'), cmd('ask', '請阿嬤確認'), cmd('patrol', '繼續巡邏'),
+        cmd('remind', '提醒吃藥並遞上'), cmd('call', '呼叫家人'), cmd('ask', '請阿嬤確認'), cmd('patrol', '繼續巡邏'),
         { opcode: 'say', blockType: 'command', text: '說 [TEXT]', arguments: { TEXT: { type: 'string', defaultValue: '阿嬤，該吃藥囉！' } } },
         '---',
-        { opcode: 'sees', blockType: 'Boolean', text: '看到的是 [CLS] ？', arguments: { CLS: { type: 'string', menu: 'CLS', defaultValue: '藥盒' } } },
-        rep('label', '看到的東西'), rep('conf', '信心'), rep('hour', '現在幾點'), rep('asked', '今天問過幾次'), rep('lastAct', '上一次做的動作'),
+        { opcode: 'sees', blockType: 'Boolean', text: '看到的是 [CLS] ？', arguments: { CLS: { type: 'string', menu: 'CLS', defaultValue: CLS[0] } } },
+        rep('label', '看到的東西'), rep('conf', '信心'), rep('hour', '現在幾點'), rep('room', '阿嬤在哪裡'), rep('asked', '今天問過幾次'), rep('lastAct', '上一次做的動作'),
         '---',
         { opcode: 'whenPaint', blockType: 'hat', text: '當機甲換裝', isEdgeActivated: false },
         { opcode: 'setColor', blockType: 'command', text: '把 [PART] 設成 [COLOR]', arguments: { PART: { type: 'string', menu: 'PART', defaultValue: '機身' }, COLOR: { type: 'color', defaultValue: '#2f8f8a' } } },
         { opcode: 'setName', blockType: 'command', text: '機甲名字叫 [TEXT]', arguments: { TEXT: { type: 'string', defaultValue: '小幫手' } } },
       ],
-      menus: { CLS: { acceptReporters: false, items: CLS }, PART: { acceptReporters: false, items: PARTS } },
+      menus: { CLS: { acceptReporters: false, items: 'clsItems' }, PART: { acceptReporters: false, items: PARTS } },
     };
   }
   whenEvent() { return false; } whenStart() { return false; } whenPaint() { return false; }
-  remind() {} ask() {} patrol() {} say() {}
-  sees() { return true; } label() { return '藥盒'; } conf() { return 80; } hour() { return 8; } asked() { return 0; } lastAct() { return '無'; }
+  clsItems() { return CLS.slice(); }
+  remind() {} call() {} ask() {} patrol() {} say() {}
+  sees() { return true; } label() { return CLS[0]; } conf() { return 80; } hour() { return 8; } room() { return '客廳'; } asked() { return 0; } lastAct() { return '無'; }
   setColor() {} setName() {}
 }
 
@@ -112,3 +113,9 @@ export async function loadProject(json) {
 }
 export const projectJSON = () => ed.vm.toJSON();
 export const stopAll = () => ed.vm && ed.vm.stopAll();
+
+// 換題目時更新「看到的是」選單
+export function setClasses(names) {
+  CLS = names.slice();
+  try { ed.vm && ed.vm.extensionManager && ed.vm.extensionManager.refreshBlocks(); } catch (e) { console.warn(e); }
+}

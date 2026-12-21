@@ -2,7 +2,7 @@
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 // 產生檢定用的畫面：每間房間 N 個狀況，用網頁本身的機甲相機和辨識模型算特徵（和學生看到的一模一樣）
-import { createStage } from '/js/stage3d.js'; import { SCENES, makeItem } from '/js/scenes.js'; import { rng } from '/js/engine.js'; import * as VIS from '/js/vision.js';
+import { createStage } from '/js/stage3d.js'; import { SCENES, makeItem, makeT2 } from '/js/scenes.js'; import { rng } from '/js/engine.js'; import * as VIS from '/js/vision.js';
 const st = await createStage(document.getElementById('v'));
 const ROOM_HOUR = { kitchen: 7, living: 8, bedroom: 10 };
 window.gen = async (seed, n) => {
@@ -10,6 +10,15 @@ window.gen = async (seed, n) => {
   for (const room of Object.keys(ROOM_HOUR)) for (let i = 0; i < n; i++) {
     const item = makeItem(R, room), shot = st.look({ ...SCENES.t1(ROOM_HOUR[room]), item }), v = await VIS.embed(shot.rgba);
     out.push({ item, truth: st.items[item.p].cls, vec: Array.from(v, x => Math.round(x * 1000) / 1000), img: i < 3 ? shot.img : null });
+  }
+  return out;
+};
+// 題目 2：阿嬤在家裡各處的樣子
+window.genT2 = async (seed, n) => {
+  const R = rng(seed), out = [];
+  for (let i = 0; i < n; i++) {
+    const ev = makeT2(R), scene = { spot: ev.spot, grandma: ev.grandma, person: ev.person }, shot = st.lookPerson(scene), v = await VIS.embed(shot.rgba);
+    out.push({ scene, room: ev.room, truth: ev.cls, vec: Array.from(v, x => Math.round(x * 1000) / 1000), img: i < 3 ? shot.img : null });
   }
   return out;
 };

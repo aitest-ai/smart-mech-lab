@@ -1,0 +1,24 @@
+<!doctype html><body style="margin:0"><div id="v" style="width:800px;height:450px;position:relative"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// 題目 2：模擬不同的學生在阿嬤家怎麼拍照（只能拍 T2_SHOTS 這幾個場景）
+import { createStage } from '/js/stage3d.js'; import { T2_SHOTS } from '/js/scenes.js'; import * as VIS from '/js/vision.js'; import { rng } from '/js/engine.js';
+const st = await createStage(document.getElementById('v'));
+const BY = { ok: T2_SHOTS.filter(s => s.cls === 'ok'), rest: T2_SHOTS.filter(s => s.cls === 'rest'), fall: T2_SHOTS.filter(s => s.cls === 'fall') };
+const FEW = { ok: ['Sit@living', 'Sit@kitchen'], rest: ['Lie@bedroom'], fall: ['Fallen@living'] }; // 只拍最先想到的幾個場景
+async function set(kind, seed) {
+  const R = rng(seed), out = [], L = ['day', 'warm', 'dim'];
+  for (const [cls, all] of Object.entries(BY)) {
+    const shots = kind === 'lazy' || kind === 'fewScenes' ? all.filter(s => FEW[cls].includes(s.id)) : all;
+    const n = kind === 'lazy' ? 1 : 15;
+    for (let i = 0; i < n; i++) {
+      const s = kind === 'allRooms' || kind === 'allRoomsOneAngle' ? shots[Math.floor(R() * shots.length)] : shots[i % shots.length];
+      const ps = kind === 'lazy' || kind === 'allRoomsOneAngle' ? { az: 0.3, el: 0.45, k: 2.3, light: 'day' } : { az: (R() * 2 - 1) * 1.2, el: 0.15 + R() * 1.0, k: 1.4 + R() * 2.6, light: L[Math.floor(R() * 3)] };
+      out.push({ cls, vec: Array.from(await VIS.embed(st.shootPerson({ s: s.id, ...ps }, s).rgba)) });
+    }
+  }
+  return out;
+}
+window.sets = async () => { const r = {}; for (const k of ['lazy', 'fewScenes', 'allRoomsOneAngle', 'allRooms']) r[k] = [await set(k, 11), await set(k, 22), await set(k, 33)]; return r; };
+window.ready = true;
+</script>

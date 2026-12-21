@@ -4,7 +4,7 @@
 export const RULES = {
   K: 3,                 // 辨識時找最像的幾張範例來投票
   MAX_PER_CLASS: 6,     // 每一類最多幾張範例（圖卡版）
-  MAX_PHOTOS: 10,       // 攝影棚版：每一類最多拍幾張
+  MAX_PHOTOS: 15,       // 攝影棚版：每一類最多拍幾張（題目 2 要在不同房間拍，所以給到 15）
   EVENTS: 10,           // 一趟任務幾個狀況
   ASK_FREE: 3,          // 一趟可以問人幾次不扣分
   SCORE: { right: 10, ask: 5, askOver: -3, fuss: -3, miss: -8, harm: -15 },
@@ -14,8 +14,11 @@ export const RULES = {
 };
 export const OUTCOME = { right: '幫對了', ask: '問人確認', askOver: '問太多次', fuss: '白忙一場', miss: '漏掉', harm: '闖禍' };
 // 所有題目共用的動作；每一題只開放其中幾個
-export const ACT_NAME = { remind: '提醒吃藥並遞上', ask: '請阿嬤確認', patrol: '繼續巡邏', idle: '沒有動作' };
-const ACTION_OPS = { mech_remind: 'remind', mech_ask: 'ask', mech_patrol: 'patrol' };
+export const ACT_NAME = { remind: '提醒吃藥並遞上', call: '呼叫家人', ask: '請阿嬤確認', patrol: '繼續巡邏', idle: '沒有動作' };
+const ACTION_OPS = { mech_remind: 'remind', mech_call: 'call', mech_ask: 'ask', mech_patrol: 'patrol' };
+export const ROOM_NAME = { entrance: '玄關', living: '客廳', kitchen: '廚房', bedroom: '臥室' };
+// 舊版「看到的是」選單的名稱（之前的作品還是要能用）
+const OLD_CLS = { 藥盒: 'pill', 零食罐: 'snack', 其他: 'other' };
 // 題目設定：類別、可用動作、「真實情況 × 動作 → 結果」對照表
 export const TASKS = {
   t1: {
@@ -23,6 +26,13 @@ export const TASKS = {
     classes: { pill: '阿嬤的藥', snack: '零食', other: '其他東西' },
     actions: ['remind', 'ask', 'patrol'],
     table: { pill: { remind: 'right', patrol: 'miss' }, snack: { remind: 'harm', patrol: 'right' }, other: { remind: 'fuss', patrol: 'right' } },
+  },
+  // 題目 2：漏掉跌倒最嚴重；平常或休息時呼叫家人、上前詢問，都是白忙（也會打擾阿嬤）
+  t2: {
+    id: 't2', name: '阿嬤還好嗎', studio: 'house',
+    classes: { ok: '平常', rest: '休息', fall: '跌倒' },
+    actions: ['call', 'ask', 'patrol'],
+    table: { ok: { call: 'fuss', patrol: 'right' }, rest: { call: 'fuss', patrol: 'right' }, fall: { call: 'right', patrol: 'harm' } },
   },
 };
 /* ---------------- 照片辨識（攝影棚版，伺服器和瀏覽器共用） ---------------- */
@@ -328,10 +338,11 @@ export class Brain {
       case 'data_lengthoflist': return this.list(e).length;
       case 'data_listcontainsitem': { const L = this.list(e), x = a('ITEM'); return L.some(y => compare(y, x) === 0); }
       // 智慧機甲偵測
-      case 'mech_sees': return C.labelName === toStr(a('CLS'));
+      case 'mech_sees': { const w = toStr(a('CLS')); return !!C.labelName && (C.labelName === w || (OLD_CLS[w] && OLD_CLS[w] === C.label)); }
       case 'mech_label': return C.labelName || '不知道';
       case 'mech_conf': return C.conf || 0;
       case 'mech_hour': return C.hour || 0;
+      case 'mech_room': return ROOM_NAME[C.room] || '';
       case 'mech_asked': return C.asked || 0;
       case 'mech_lastAct': return ACT_NAME[C.last] || '無';
       case 'mech_turn': case 'sensing_timer': return C.turn || 0;
@@ -387,14 +398,15 @@ export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, 
   const events = [], count = {}; let score = 0, asks = 0, last = null, err = brain.err, warn = null, steps = 0;
   order.slice(0, n).forEach((card, i) => {
     const p = see ? see(card, i) : classify(card.vec, examples, byId);
-    const d = brain.decide({ label: p.label, labelName: p.label ? task.classes[p.label] : '', conf: p.conf, hour: 7 + i, asked: asks, last, turn: i + 1 });
-    const act = task.actions.includes(d.act) ? d.act : 'patrol'; // 沒有做動作，就當成繼續巡邏
+    const d = brain.decide({ label: p.label, labelName: p.label ? task.classes[p.label] : '', conf: p.conf, hour: 7 + i, room: card.room || '', asked: asks, last, turn: i + 1 });
+    const act = task.actions.includes(d.act) ? d.act : 'patrol'; // 沒有做動作，或用了這一題沒有的動作，就當成繼續巡邏
+    if (d.act && d.act !== 'idle' && !task.actions.includes(d.act)) d.warn = d.warn || `這一題用不到「${ACT_NAME[d.act]}」，機甲會繼續巡邏`;
     let out;
     if (act === 'ask') { asks++; out = asks > RULES.ASK_FREE ? 'askOver' : 'ask'; }
-    else out = task.table[card.truth][act];
+    else out = task.table[card.truth][act] || 'fuss';
     score += RULES.SCORE[out]; count[out] = (count[out] || 0) + 1; last = act; steps += d.steps;
     err = err || d.err; warn = warn || d.warn;
-    events.push({ i, id: card.id, truth: card.truth, label: p.label, conf: p.conf, near: p.near.map(x => ({ id: x.id, cls: x.cls })), act, idle: d.act === 'idle', say: d.say, out, pts: RULES.SCORE[out], hour: 7 + i });
+    events.push({ i, id: card.id, truth: card.truth, label: p.label, conf: p.conf, near: p.near.map(x => ({ id: x.id, cls: x.cls })), act, idle: d.act === 'idle', say: d.say, out, pts: RULES.SCORE[out], hour: 7 + i, room: card.room || '' });
   });
   return { score: Math.max(0, score), raw: score, asks, count, events, err, warn, steps, used: Object.values(examples).reduce((s, a) => s + a.length, 0) };
 }

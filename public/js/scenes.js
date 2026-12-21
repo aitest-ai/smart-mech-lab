@@ -22,3 +22,27 @@ export function makeItem(R, room) {
   return { p, room, dx: f((R() * 2 - 1) * w), dz: f((R() * 2 - 1) * d), yaw: f(R() * 6.283), lie: p !== 'remote' && R() < 0.45 ? 1 : 0,
     light: l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim', el: f(0.12 + R() * 1.1), k: f(2.6 + R() * 5.4), daz: f((R() * 2 - 1) * 0.6) };
 }
+
+/* ---------------- 題目 2：阿嬤還好嗎 ---------------- */
+// 教機甲時可以拍的場景：選房間和阿嬤的姿勢（13 種組合）。學生自己決定要拍哪些、放進哪一類
+export const T2_ROOMS = { living: '客廳', kitchen: '廚房', bedroom: '臥室', entrance: '玄關' };
+export const T2_POSES = { Idle: '站著', Sit: '坐著', Lie: '躺在床上', Fallen: '倒在地上', FallenSit: '跌坐在地上' };
+const SEAT = { living: 'Seat_Sofa', kitchen: 'Seat_Dining' };
+export function t2Shot(room, pose) { // 這個房間能不能擺這個姿勢；可以的話回傳場景
+  const at = pose === 'Sit' ? SEAT[room] : pose === 'Lie' ? (room === 'bedroom' ? 'Bed_Top' : null) : 'Floor_' + room;
+  if (!at) return null;
+  return { id: pose + '@' + room, room, pose, at, cls: pose === 'Lie' ? 'rest' : pose.startsWith('Fallen') ? 'fall' : 'ok', name: T2_ROOMS[room] + T2_POSES[pose] };
+}
+export const T2_SHOTS = [];
+for (const r in T2_ROOMS) for (const p in T2_POSES) { const s = t2Shot(r, p); if (s) T2_SHOTS.push(s); }
+// 一個狀況：阿嬤的樣子和位置、機甲看的角度和燈光。比例：平常 40%、休息 30%、跌倒 30%
+export function makeT2(R) {
+  const f = x => +x.toFixed(3), pick = a => a[Math.floor(R() * a.length)], r = R();
+  let g;
+  if (r < 0.4) g = pick([['ok', 'Sit', 'Seat_Sofa', 'living'], ['ok', 'Sit', 'Seat_Dining', 'kitchen'], ['ok', 'Idle', 'Floor_living', 'living'], ['ok', 'Idle', 'Floor_kitchen', 'kitchen'], ['ok', 'Idle', 'Floor_bedroom', 'bedroom'], ['ok', 'Idle', 'Floor_entrance', 'entrance']]);
+  else if (r < 0.7) g = ['rest', 'Lie', 'Bed_Top', 'bedroom'];
+  else g = [ 'fall', pick(['Fallen', 'FallenSit']), ...pick([['Floor_living', 'living'], ['Floor_kitchen', 'kitchen'], ['Floor_bedroom', 'bedroom'], ['Floor_entrance', 'entrance']])];
+  const l = R();
+  return { cls: g[0], room: g[3], spot: 'Spot_' + g[3], grandma: { pose: g[1], at: g[2] },
+    person: { el: f(0.1 + R() * 0.9), k: f(1.6 + R() * 2.2), daz: f((R() * 2 - 1) * 0.7), light: l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim' } };
+}

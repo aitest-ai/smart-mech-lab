@@ -29,7 +29,8 @@ def group_of(o, v):
     return best
 CASES = [('Sit', 'Seat_Dining'), ('Sit', 'Seat_Sofa'), ('Lie', 'Bed_Top'),
          ('Fallen', 'Floor_living'), ('FallenSit', 'Floor_living'), ('Fallen', 'Floor_kitchen'), ('FallenSit', 'Floor_kitchen'),
-         ('Fallen', 'Floor_bedroom'), ('FallenSit', 'Floor_bedroom'), ('Fallen', 'Floor_entrance'), ('FallenSit', 'Floor_entrance'), ('Idle', 'Door_Out')]
+         ('Fallen', 'Floor_bedroom'), ('FallenSit', 'Floor_bedroom'), ('Fallen', 'Floor_entrance'), ('FallenSit', 'Floor_entrance'), ('Idle', 'Door_Out'),
+         ('Idle', 'Floor_living'), ('Idle', 'Floor_kitchen'), ('Idle', 'Floor_bedroom'), ('Idle', 'Floor_entrance')]
 arg = [a for a in sys.argv if a.startswith('only=')]
 if arg: CASES = [c for c in CASES if c[1] in arg[0][5:].split(',')]
 BASE = rig.matrix_world.copy()
