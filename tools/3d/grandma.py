@@ -204,6 +204,35 @@ def reach(side, target, bones=(('upperarm_', X), ('upperarm_', Y), ('lowerarm_',
             step /= 2
             if step < 0.25: break
     return err()
+def palm_n(side):
+    """掌心朝的方向（原本模型 A 字站姿掌心朝下，用手指方向×食指到小指算出來）"""
+    h = PB['hand_' + side].head; f = (PB['middle_01_' + side].head - h).normalized()
+    a = (PB['index_01_' + side].head - PB['pinky_01_' + side].head).normalized()
+    return f.cross(a).normalized() * (1 if side == 'l' else -1)
+def twist_palm(side, want):
+    """轉前臂（像轉門把那樣），讓掌心盡量朝 want 的方向；手肘位置、前臂方向不變"""
+    w = Vector(want).normalized(); ax = bdir('lowerarm_' + side)
+    def score():
+        n = palm_n(side); n2 = n - ax * n.dot(ax); w2 = w - ax * w.dot(ax)
+        return n2.normalized().dot(w2.normalized()) if n2.length > 1e-4 and w2.length > 1e-4 else 0
+    best, ba, tot = score(), 0, 0
+    for ang in range(15, 360, 15):
+        rot('lowerarm_' + side, ax, 15); tot += 15; sc = score()
+        if sc > best: best, ba = sc, tot
+    rot('lowerarm_' + side, ax, ba - tot)
+    for st in (8, 4, 2, 1):
+        for sg in (1, -1):
+            rot('lowerarm_' + side, ax, sg * st); sc = score()
+            if sc > best: best = sc
+            else: rot('lowerarm_' + side, ax, -sg * st)
+    return best
+def surf_top(x, y, r=0.035):
+    """褲子（腿）在 (x, y) 附近的最高點"""
+    dg = bpy.context.evaluated_depsgraph_get(); e = pants.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world; hi = -9
+    for v in m.vertices:
+        p = W @ v.co
+        if abs(p.x - x) < r and abs(p.y - y) < r and p.z > hi: hi = p.z
+    e.to_mesh_clear(); return hi
 def low_all(pred):
     """身體＋衣服＋鞋子裡，符合條件的點的最低高度"""
     dg = bpy.context.evaluated_depsgraph_get(); lo = 9
@@ -222,8 +251,9 @@ def legs_straight(spread=0.05):
 def pose_stand():  # 站著：兩腳併攏、手臂自然垂下、身體微微前傾
     reset(); legs_straight(0.045); stoop(0.35)
     for s, sx in (('l', 1), ('r', -1)):
-        aim('upperarm_' + s, (sx * 0.14, 0.03, -1)); aim('lowerarm_' + s, (sx * 0.06, -0.28, -0.96))
-        fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x, fa.y * 0.6, fa.z)); relax_hand(s, 0.3)
+        aim('upperarm_' + s, (sx * 0.12, 0.04, -1)); aim('lowerarm_' + s, (sx * 0.02, -0.16, -1))
+        fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x - sx * 0.05, fa.y, fa.z))
+        twist_palm(s, (-sx, 0.2, 0)); relax_hand(s, 0.35)
     rot('head', X, 4)
 def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳底平放在地上，雙手放鬆擱在大腿上
     reset(); bpy.context.view_layer.update()
@@ -242,16 +272,17 @@ def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳�
     legs(0.06, 6)  # 大腿微微往膝蓋低一點、小腿稍微往前；之後 bake 會把整個人往下放到腳底貼地
     for s, sx in (('l', 1), ('r', -1)):
         th = PB['thigh_' + s]; knee = th.tail; hip = th.head
-        tgt = hip.lerp(knee, 0.72) + Vector((-sx * 0.015, 0, 0.135))
-        rot('upperarm_' + s, X, -15); rot('lowerarm_' + s, X, -40)
+        tgt = hip.lerp(knee, 0.55); tgt = Vector((tgt.x - sx * 0.01, tgt.y, surf_top(tgt.x - sx * 0.01, tgt.y) + 0.035))
+        aim('upperarm_' + s, (sx * 0.1, 0.05, -1)); rot('lowerarm_' + s, X, -45)
         print('REACH', s, round(reach(s, tgt), 3))
-        fa = bdir('lowerarm_' + s); aim('hand_' + s, Vector((fa.x * 0.5, fa.y, -0.35)))  # 手掌順著前臂、微微往下貼著腿
-        relax_hand(s)
+        fa = bdir('lowerarm_' + s); aim('hand_' + s, Vector((fa.x * 0.3, fa.y, -0.45)))  # 手掌順著大腿往膝蓋、微微往下貼著腿
+        twist_palm(s, (sx * 0.15, 0, -1)); relax_hand(s, 0.3)
 def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手臂貼著身體、手放在肚子旁邊
     reset(); legs_straight(0.06)
     for s, sx in (('l', 1), ('r', -1)):
-        aim('upperarm_' + s, (sx * 0.2, -0.05, -1)); aim('lowerarm_' + s, (-sx * 0.25, -0.75, -0.6))
-        fa = bdir('lowerarm_' + s); aim('hand_' + s, fa); relax_hand(s, 0.3)
+        aim('upperarm_' + s, (sx * 0.2, 0.06, -1)); aim('lowerarm_' + s, (sx * 0.14, 0.02, -1))
+        fa = bdir('lowerarm_' + s); aim('hand_' + s, fa)
+        twist_palm(s, (-sx * 0.4, 1, 0)); relax_hand(s, 0.3)  # 躺平後掌心朝床
     p = PB['pelvis'].matrix.to_translation()
     rot('pelvis', X, -90, about=p)
     for s in ('l', 'r'): rot('thigh_' + s, X, -14); rot('calf_' + s, X, 26)
@@ -274,7 +305,8 @@ def pose_fallen():  # 跌倒在地上：側躺、膝蓋彎、一隻手往前伸�
     rot('spine_03', X, 10); rot('head', X, -10)
     p = PB['pelvis'].matrix.to_translation(); rot('pelvis', Y, 88, about=p)
     settle('upperarm_r', 'r'); settle('thigh_r', 'r', 0.03, (0, 1, 0), 'foot_')
-    relax_hand('l', 0.35); relax_hand('r', 0.15)
+    twist_palm('r', (0, 0, -1)); twist_palm('l', (0, 0.3, -1))  # 掌心朝地板
+    settle('upperarm_r', 'r'); relax_hand('l', 0.35); relax_hand('r', 0.15)
 def region_low(pred):
     dg = bpy.context.evaluated_depsgraph_get(); e = BODY.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world
     pts = [W @ v.co for v in m.vertices]; e.to_mesh_clear()
@@ -284,8 +316,9 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
     for s, sx in (('l', 1), ('r', -1)):
         rot('thigh_' + s, X, -80); rot('calf_' + s, X, 14 if s == 'l' else 38); rot('thigh_' + s, Y, sx * 4)
     rot('spine_01', X, -10); rot('spine_03', X, 8); rot('head', X, 6)
-    rot('upperarm_r', X, 30); rot('upperarm_r', Y, -20); rot('lowerarm_r', X, 8)
-    rot('upperarm_l', X, -38); rot('lowerarm_l', X, -30)
+    # 右手往後側方撐地、手臂打直；左手放在左膝上
+    aim('upperarm_r', (-0.32, 0.42, -0.85)); aim('lowerarm_r', (-0.36, 0.48, -0.8))
+    aim('hand_r', (-0.45, 0.85, -0.1)); twist_palm('r', (0, 0, -1))
     pel = PB['pelvis'].matrix.to_translation()
     butt = lambda p: p.y > pel.y - 0.02 and abs(p.x) < 0.2
     move('pelvis', (0, 0, -region_low(butt) + 0.01))
@@ -295,7 +328,10 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
             heel = region_low(lambda p, s=s: (p.x > 0) == (s == 'l') and p.y < pel.y - 0.45)
             if abs(heel - 0.012) < 0.006: break
             rot('thigh_' + s, X, -1.5 if heel < 0.012 else 1.5)
-    settle('upperarm_r', 'r')
+    settle('upperarm_r', 'r'); twist_palm('r', (0, 0, -1))
+    kn = PB['calf_l'].head; tgt = Vector((kn.x - 0.01, kn.y + 0.06, surf_top(kn.x - 0.01, kn.y + 0.06) + 0.035))
+    aim('upperarm_l', (0.1, -0.2, -1)); rot('lowerarm_l', X, -50); print('REACH knee', round(reach('l', tgt), 3))
+    fa = bdir('lowerarm_l'); aim('hand_l', (fa.x * 0.3, fa.y, -0.5)); twist_palm('l', (0.15, 0, -1))
     relax_hand('l', 0.3); relax_hand('r', 0.12)
 def bake(name, poser, frames=120, breathe=1.0):
     """把姿勢做成一段會輕微呼吸的動作，最低點貼齊地面（z=0）"""
