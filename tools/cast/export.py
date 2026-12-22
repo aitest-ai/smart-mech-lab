@@ -35,7 +35,14 @@ def fabric():
             if all(np.hypot(min(abs(x-a),S-abs(x-a)),min(abs(y-b),S-abs(y-b)))>(r+q)*1.12 for a,b,q in pts):pts.append((x,y,r));wrap(flower(r,R.uniform(0,6.3),*cols),x,y);k+=1
             if k>=cnt:break
     a=np.frombuffer(s.get_data(),np.uint8).reshape(S,S,4)[:,:,2::-1];b=io.BytesIO();Image.fromarray(a).save(b,'JPEG',quality=88);return b.getvalue(),'image/jpeg'
-fb,fm=fabric();open('out/fabric.jpg','wb').write(fb);imgs={'weave':(png(nmap(weave,.5)),'image/png'),'blouse':(fb,fm)}
+def strands():
+    from scipy.ndimage import gaussian_filter1d as gf
+    R=np.random.RandomState(8);a=np.zeros((256,512))
+    for sg,am in((1.2,.5),(3,.6),(9,.8)):
+        b=gf(R.normal(0,1,(9,512)),sg,axis=1,mode='wrap');b/=b.std();t=np.linspace(0,8,256);i=np.minimum(t.astype(int),7);f=(t-i)[:,None];b[8]=b[0];a+=am*(b[i]*(1-f)+b[i+1]*f)
+    a/=a.std();c=np.clip(.86+.075*a,.55,1);col=np.stack([c*255,c*254,c*252],-1).astype(np.uint8);return png(Image.fromarray(col)),png(nmap(a,.16))
+sc,sn=strands()
+fb,fm=fabric();open('out/fabric.jpg','wb').write(fb);imgs={'weave':(png(nmap(weave,.5)),'image/png'),'blouse':(fb,fm),'hairc':(sc,'image/png'),'hairn':(sn,'image/png')}
 buf=bytearray();G=dict(asset=dict(version='2.0',generator='smart-mech-lab elder.py'),extensionsUsed=['KHR_texture_transform'],scene=0,scenes=[dict(nodes=[NB])],nodes=[],meshes=[],skins=[],accessors=[],bufferViews=[],materials=[],textures=[],images=[],samplers=[dict(wrapS=10497,wrapT=10497,magFilter=9729,minFilter=9987)],animations=[])
 def bv(b,t=None):
     while len(buf)%4:buf.append(0)
@@ -48,7 +55,7 @@ def acc(a,ty,t=None,norm=False,mm=False):
     G['accessors'].append(d);return len(G['accessors'])-1
 ti={}
 for k,(b,mm) in imgs.items():G['images'].append(dict(bufferView=bv(b),mimeType=mm,name=k));G['textures'].append(dict(source=len(G['images'])-1,sampler=0));ti[k]=len(G['textures'])-1
-MD=dict(AgedSkin=.60,hair=.72,blouse=.90,pants=.92,sock=.95,shoes=.70,trim=.6,brow=.8,jade=.18,eye=.07,dark=.6,glow=.2,mouth=.6);tris=0;ALL=[]
+MD=dict(AgedSkin=.60,hair=.55,blouse=.90,pants=.92,sock=.95,shoes=.70,trim=.6,brow=.8,jade=.18,eye=.07,dark=.6,glow=.2,mouth=.6);tris=0;ALL=[]
 MN=['mouthSmile','mouthFrown','browInnerUp']
 for m,l in prim.items():
     off=0;F_=[]
@@ -57,13 +64,14 @@ for m,l in prim.items():
     o=np.argsort(-W,1)[:,:4];w=np.take_along_axis(W,o,1);w/=w.sum(1,keepdims=True);wq=np.round(w*255).astype(int);wq[:,0]+=255-wq.sum(1);o=np.where(wq>0,o,0)
     md=dict(name=m,pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=MD[m]))
     if m in('blouse','pants','sock'):md['normalTexture']=dict(index=ti['weave'],scale=.35,extensions=dict(KHR_texture_transform=dict(scale=[7,7] if m=='blouse' else [2,2])))
+    if m=='hair':md['normalTexture']=dict(index=ti['hairn'],scale=.6);md['pbrMetallicRoughness']['baseColorTexture']=dict(index=ti['hairc'])
     if m=='blouse':md['pbrMetallicRoughness']['baseColorTexture']=dict(index=ti['blouse'])
     if m=='glow':md['emissiveFactor']=[.8,.8,.8]
     G['materials'].append(md);a=dict(POSITION=acc(v.astype('f4'),'VEC3',34962,mm=True),NORMAL=acc(n.astype('f4'),'VEC3',34962),JOINTS_0=acc(o.astype('u1'),'VEC4',34962),WEIGHTS_0=acc(wq.astype('u1'),'VEC4',34962,True),COLOR_0=acc(np.c_[np.round(np.clip(C,0,1)*255),np.full(len(C),255)].astype('u1'),'VEC4',34962,True))
     if 'normalTexture' in md:a['TEXCOORD_0']=acc(uv.astype('f4'),'VEC2',34962)
     pr=dict(attributes=a,indices=acc(f.ravel().astype('u4' if len(v)>65535 else 'u2'),'SCALAR',34963),material=len(G['materials'])-1);ms=dict(name=m,primitives=[pr])
     if m in('AgedSkin','brow','mouth','dark'):
-        D=morphs(v);h=(W[:,bi['head']]>.5)|(m=='dark');pr['targets']=[dict(POSITION=acc((D[k]*(h[:,None])).astype('f4'),'VEC3',34962,mm=True)) for k in MN];ms['weights']=[0]*3;ms['extras']=dict(targetNames=MN)
+        raw=np.concatenate([RAW.get(m,{}).get(i,q[0]) for i,q in enumerate(l)]);D={k:d*HK for k,d in morphs(raw).items()};h=(W[:,bi['head']]>.5)|(m=='dark');pr['targets']=[dict(POSITION=acc((D[k]*(h[:,None])).astype('f4'),'VEC3',34962,mm=True)) for k in MN];ms['weights']=[0]*3;ms['extras']=dict(targetNames=MN)
     G['meshes'].append(ms)
 for i,n in enumerate(names):
     d=dict(name=n,translation=(pos[i]-(pos[par[i]] if par[i]>=0 else 0)).tolist());ch=[k for k in range(NB) if par[k]==i]

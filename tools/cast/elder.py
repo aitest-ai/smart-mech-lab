@@ -13,13 +13,13 @@ def at(k,p): p=np.ascontiguousarray(p,np.float32);o=np.zeros(len(p),np.float32);
 def grad(k,p,e=.0012): g=np.stack([at(k,p+np.eye(3)[i]*e)-at(k,p-np.eye(3)[i]*e) for i in range(3)],1);return g/np.maximum(np.linalg.norm(g,axis=1,keepdims=True),1e-9)
 rgb=lambda h:np.array([int(h[i:i+2],16)/255 for i in(1,3,5)]);lin=lambda c:np.where(c<=.04045,c/12.92,((np.maximum(c,0)+.055)/1.055)**2.4)
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
-OY=.185;d7=np.array([.70710678,-.70710678,0]);S0=np.array([.146,1.098,-.012]);UA,FA,HS=.232,.212,1.27
+OY=.185;d7=np.array([.70710678,-.70710678,0]);S0=np.array([.146,1.098,-.012]);UA,FA,HS=.232,.212,1.14
 # ---------- 骨架（站直、手臂往下 45 度） ----------
 J=dict(root=[0,0,0],hips=[0,.79,-.006],spine=[0,.865,-.006],spine2=[0,.95,-.010],chest=[0,1.04,-.016],neck=[0,1.145,-.018],head=[0,1.238,-.008],clav=[.028,1.108,-.010],arm=S0,
  fore=S0+d7*UA,hand=S0+d7*(UA+FA)+[0,0,.010],thigh=[.080,.755,-.004],shin=[.082,.415,.004],foot=[.086,.082,-.012],toe=[.098,.022,.085])
 J={k:np.array(x,float) for k,x in J.items()}
 J['f1']=J['hand']+d7*.066*HS;J['f2']=J['hand']+d7*.086*HS;J['th1']=J['hand']+d7*.020*HS+[0,0,.022*HS]
-E=np.array([.0440,1.1490+OY,.0880]);ER=np.array([.0225,.0235,.0250])
+E=np.array([.0410,1.1490+OY,.0895]);ER=np.array([.0185,.0190,.0215])
 CEN=['root','hips','spine','spine2','chest','neck','head'];names=list(CEN);par=[-1,0,1,2,3,4,5];pos=[J[n] for n in CEN]
 SIDE=[('clav','chest','clav'),('sh','clav','arm'),('arm0','clav','arm'),('arm','clav','arm'),('el','arm','fore'),('fa','arm','fore'),('fb','arm','fore'),('fore','arm','fore'),('hand','fore','hand'),('f1','hand','f1'),('f2','f1','f2'),('th1','hand','th1'),('hp','hips','thigh'),('thigh','hips','thigh'),('kn','thigh','shin'),('shin','thigh','shin'),('foot','shin','foot'),('toe','foot','toe')]
 for s,q in(('_l',1),('_r',-1)):
@@ -28,19 +28,31 @@ for s,q in(('_l',1),('_r',-1)):
     par.append(names.index('head'));names.append('lid'+s);pos.append(E*m)
 pos=np.array(pos);NB=len(names);bi={n:i for i,n in enumerate(names)}
 # ---------- 燙捲短髮 ----------
-def make_curls():
-    rs=np.random.RandomState(11);C=np.array([0,1.186+OY,-.014]);R=np.array([.1215,.1200,.1290]);n=205;A=[]
-    for i in range(n):
-        y=1-1.72*(i+.5)/n;r=np.sqrt(max(0,1-y*y));az=i*2.399963;d=np.array([r*np.sin(az),y,r*np.cos(az)]);a=abs((az+np.pi)%(2*np.pi)-np.pi)
-        p=C+d*R;yl=1.226-.072*ss(.55,1.15,a)-.075*ss(1.75,2.3,a)+OY-rs.uniform(0,.016)*(a<1)
-        if p[1]<yl+.004: continue
-        if a>1.0 and a<2.0 and p[1]<1.150+OY and abs(p[0])>.1 and -.04<p[2]<.03: continue
-        nn=d/R;nn/=np.linalg.norm(nn);u=np.cross(nn,[0,1,.2]);u/=np.linalg.norm(u);w=np.cross(nn,u);ph=rs.uniform(0,6.28);sg=rs.choice([-1,1]);rad=rs.uniform(.0135,.0180);tb=rs.uniform(.0098,.0122)
-        c=p+nn*rs.uniform(-.003,.003);pts=[]
-        for k in range(7): t=ph+sg*k/6*4.6;f=k/6;rr=rad*(1-.50*f);q=c+(u*np.cos(t)+w*np.sin(t))*rr+nn*(-.003+.0085*f);pts.append([*q,tb*(1-.35*f)])
-        A.append(pts)
+HC=np.array([0,1.186+OY,-.014]);HR=np.array([.1200,.1185,.1280]);TL=Rot.from_euler('xz',[.16,-.22])   # 髮旋偏前、偏左＝側分
+drift=lambda a:-.80*np.exp(-((a+.05)/.80)**2)+.40*np.exp(-((a-1.35)/.45)**2)
+def yend(a):  # 瀏海到眉毛上方、蓋住耳朵上半、後面到後頸
+    return np.interp(np.abs(a),[0,.45,.80,1.10,1.40,1.80,2.4,3.15],[1.228,1.220,1.196,1.150,1.124,1.100,1.076,1.072])+OY
+def make_hair():
+    rs=np.random.RandomState(6);A=[]
+    for lay,(n,r0,off) in enumerate([(36,.0150,-.0035),(25,.0135,.0030)]):
+        for i in range(n):
+            a0=(i+.5*lay)/n*2*np.pi-np.pi+rs.uniform(-.04,.04);P=[];sh=0 if lay==0 else rs.uniform(.004,.026);w0=rs.uniform(-.3,.3)
+            for ph in np.linspace(.06,3.0,150):
+                az=a0+drift(a0)*ss(.1,1.6,ph)+.055*np.sin(4.2*ph+w0)*ss(.4,1.2,ph)
+                hz=np.sin(ph) if ph<np.pi/2 else 1-.05*(ph-np.pi/2);y=np.cos(ph) if ph<np.pi/2 else -(ph-np.pi/2)*1.0
+                d=np.array([hz*np.sin(az),y,hz*np.cos(az)]);k=np.exp(-(ph/.7)**2);d=(1-k)*d+k*TL.apply(d);nn=d*[1,.6 if ph>1.3 else 1,1];nn/=np.linalg.norm(nn)
+                p=HC+d*HR+nn*(off+.0035*np.sin(4.2*ph+w0+1.2)*ss(.5,1.2,ph)+.006*np.exp(-((ph-.75)/.5)**2));aa=np.arctan2(p[0],p[2]+.014);P.append([*p])
+                if p[1]<yend(aa)+sh:break
+            P=np.array(P);u=np.linspace(0,len(P)-1,19);P=np.stack([np.interp(u,range(len(P)),P[:,k]) for k in range(3)],1);f=np.linspace(0,1,19);ax=(P-HC)*[1,0,1];ax/=np.linalg.norm(ax,axis=1,keepdims=True)+1e-6
+            fr=ss(1.15,.75,abs(np.arctan2(P[-1,0],P[-1,2]+.014)));P-=ax*(.0075*ss(.72,1,f)+.017*fr*ss(.74,1,f)**1.5)[:,None];rr=r0*np.interp(f,[0,.12,.45,.80,.93,1],[.5,.85,1,.90,.62,.30])*rs.uniform(.93,1.07);A.append(np.c_[P,rr])
     return np.array(A,np.float32)
-cu=make_curls();L.set_curls(np.ascontiguousarray(cu.reshape(-1)),len(cu));print('curls',len(cu))
+cu=make_hair();L.set_curls(np.ascontiguousarray(cu.reshape(-1)),len(cu));print('curls',len(cu))
+def hair_uv(v,f):
+    """髮絲方向：從髮旋往下，跟著每一束的走向；接縫在後腦（貼圖左右可接）"""
+    d=(v-HC)/HR;ph=np.arctan2(np.hypot(d[:,0],d[:,2]),d[:,1]);k=np.exp(-(ph/.7)**2)[:,None];d=(1-k)*d+k*TL.inv().apply(d);az=np.arctan2(d[:,0],d[:,2]);ph=np.arctan2(np.hypot(d[:,0],d[:,2]),d[:,1]);a0=az.copy();t=ss(.1,1.6,ph)
+    for _ in range(25):a0=.5*a0+.5*(az-drift((a0+np.pi)%(2*np.pi)-np.pi)*t)
+    a0=(a0-.055*np.sin(4.2*ph)*ss(.4,1.2,ph)+np.pi)%(2*np.pi)-np.pi;q=a0[f];wr=(q.max(1)-q.min(1)>np.pi);key=f*2+(wr[:,None]&(q<0));u,inv=np.unique(key.ravel(),return_inverse=True);vi=u//2
+    return vi,np.c_[(a0[vi]+2*np.pi*(u%2))/(2*np.pi)*2,ph[vi]*.20],inv.reshape(-1,3)
 # ---------- 權重：照位置決定，衣服和身體用同一套公式，疊在一起也不會互穿 ----------
 def ramp(t,knots):
     """knots: [(位置, 骨頭)]，相鄰兩點之間平滑過渡"""
@@ -107,7 +119,7 @@ def ao(v,n,only=None):
 def noise(v,f): return (np.sin(v@np.array([f,f*.7,f*1.3])+2*np.sin(v@np.array([f*.6,f*1.1,-f*.5])))+np.sin(v@np.array([-f*1.4,f*.9,f*.8])))/2
 # ---------- 零件 ----------
 SK='#f4c9a9'
-P={0:('AgedSkin',SK,.0019,15000,([-.15,1.07,-.16],[.15,1.52,.17])),1:('hair','#e2dfdc',.0021,20000,([-.17,1.2,-.18],[.17,1.54,.15])),2:('AgedSkin',SK,.0021,10000,([.15,.6,-.08],[.62,1.08,.09])),
+P={0:('AgedSkin',SK,.0016,24000,([-.15,1.07,-.16],[.15,1.52,.17])),1:('hair','#d9d6d2',.0021,18000,([-.17,1.2,-.18],[.17,1.54,.15])),2:('AgedSkin',SK,.0021,10000,([.15,.6,-.08],[.62,1.08,.09])),
  4:('blouse','#ffffff',.0030,11000,([-.34,.68,-.18],[.34,1.2,.18])),5:('pants','#4b4a60',.0032,7500,([-.2,.08,-.18],[.2,.82,.16])),6:('sock','#e9e4da',.0025,2600,([0,-.01,-.10],[.16,.19,.17])),7:('shoes','#a8575c',.0021,3600,([0,-.01,-.10],[.17,.14,.18])),8:('shoes','#6d4a44',.0026,1600,([0,-.01,-.10],[.17,.03,.19])),
  9:('trim','#f3e6d8',.0014,5000,([-.15,1.0,-.15],[.15,1.2,.15])),10:('brow','#a9a29d',.0011,900,([-.09,1.35,.04],[.09,1.39,.13])),11:('jade','#5fa987',.0014,1400,([.38,.76,-.06],[.5,.89,.06]))}
 prim={};
@@ -125,13 +137,13 @@ def garment_uv(v,n,f):
 def skincol(k,v):
     C=np.tile(rgb(SK),(len(v),1));h=np.c_[np.abs(v[:,0]),v[:,1]-OY,v[:,2]-.006];mx=lambda C,c,w:C+(rgb(c)-C)*np.clip(w,0,1)[:,None];bl=lambda p,r:np.exp(-(np.linalg.norm((h-p)/r,axis=1))**2)
     if k==0:
-        C=mx(C,'#e08a74',.50*bl([.060,1.104,.078],[.026,.022,.03])+.28*bl([0,1.117,.133],[.014]*3)+.35*bl([.112,1.122,-.008],[.02,.03,.03]))
+        C=mx(C,'#e08a74',.42*bl([.058,1.106,.078],[.026,.022,.03])+.28*bl([0,1.117,.133],[.014]*3)+.35*bl([.112,1.122,-.008],[.02,.03,.03]))
         C=mx(C,'#c98f72',.42*bl([.046,1.1215,.100],[.022,.0045,.03])+.20*bl([.044,1.150,.098],[.03,.024,.03]))      # 眼袋、眼窩
         seg=lambda A,B,r:(lambda d,t:np.exp(-(np.linalg.norm(h-A-t[:,None]*d,axis=1)/r)**2))(B-A,np.clip((h-A)@(B-A)/((B-A)@(B-A)),0,1));a=np.array
-        C=mx(C,'#b8775c',.50*seg(a([.0245,1.113,.115]),a([.0385,1.094,.104]),.0034)*.62+.12*seg(a([.0385,1.094,.104]),a([.0405,1.078,.095]),.0026))
-        for i,(dy,l) in enumerate([(.010,.014),(.001,.016),(-.008,.013)]): C=mx(C,'#bd7f63',.36*seg(a([.0735,1.150+dy*.45,.083]),a([.0735+l*.8,1.150+dy*1.5,.083-l*1.2]),.0013))   # 魚尾紋
-        for y,wd in((1.206,.040),(1.217,.034)): C=mx(C,'#c78c70',.22*np.exp(-((h[:,1]-y+.10*h[:,0]**2/.04)/.0014)**2)*ss(wd,wd-.012,h[:,0])*ss(.05,.08,h[:,2]))
-        h=h-np.c_[0*v[:,0],.0076*(h[:,0]/.0245)**2*(h[:,0]<.03),0*v[:,0]];lip=np.exp(-(((h[:,1]-1.0875)/.0050)**2+(h[:,0]/.0215)**4))*(h[:,1]>1.0835)+np.exp(-(((h[:,1]-1.0765)/.0070)**2+(h[:,0]/.0200)**4))*(h[:,1]<=1.0835);C=mx(C,'#c96f66',.62*lip*ss(.08,.095,h[:,2]))
+        C=mx(C,'#b8775c',.42*np.maximum(seg(a([.0215,1.118,.108]),a([.0365,1.090,.096]),.0028),seg(a([.0365,1.090,.096]),a([.0385,1.079,.092]),.0022)))
+        for i,(dy,l) in enumerate([(.010,.014),(.001,.016),(-.008,.013)]): C=mx(C,'#bd7f63',.40*seg(a([.0735,1.150+dy*.45,.083]),a([.0735+l*.8,1.150+dy*1.5,.083-l*1.2]),.0013))   # 魚尾紋
+        for i in range(3): yy=1.2010+i*.0085+.40*h[:,0]**2*(i-1)+.0008*np.sin(v[:,0]*120+i*2);C=mx(C,'#c08468',.34*np.exp(-((h[:,1]-yy)/.0016)**2)*ss(.046,.026,h[:,0])*(h[:,2]>.05))
+        h=h-np.c_[0*v[:,0],.0076*(h[:,0]/.0265)**2*(h[:,0]<.03),0*v[:,0]];lip=np.exp(-(((h[:,1]-1.0875)/.0050)**2+(h[:,0]/.0245)**4))*(h[:,1]>1.0835)+np.exp(-(((h[:,1]-1.0765)/.0070)**2+(h[:,0]/.0225)**4))*(h[:,1]<=1.0835);C=mx(C,'#c96f66',.62*lip*ss(.08,.095,h[:,2]))
         rs=np.random.RandomState(5)
         for _ in range(7): az=rs.uniform(.5,1.2);p=[.105*np.sin(az),rs.uniform(1.09,1.19),.11*np.cos(az)];C=mx(C,'#c48a66',.30*bl(p,[rs.uniform(.002,.0042)]*3)*(v[:,0]*rs.choice([-1,1])>0))
     else:
@@ -147,10 +159,11 @@ for k,(mt,col,h,tri,(lo,hi)) in P.items():
     if np.einsum('ij,ij->',np.cross(v[f[:,0]],v[f[:,1]]),v[f[:,2]])<0:f=f[:,::-1]
     N=grad(k,v);A=ao(v,N,(5,6) if k==6 else None);C=np.tile(rgb(col),(len(v),1))
     if mt=='AgedSkin':C=skincol(k,v)
-    if mt=='hair':C=C*(1+.10*noise(v,60)[:,None]);A=np.clip(1-(1-A)*.80,.42,1)
+    if mt=='hair':A=np.clip(1-(1-A)*.75,.45,1)
     if mt=='pants':C=C*(1+.03*noise(v,30)[:,None])
     C=lin(np.clip(C,0,1))*(A[:,None]**np.array([.80,1.05,1.12]) if mt=='AgedSkin' else A[:,None]);W=part_w(k,v,f)
     if mt=='blouse':vi,uv,nf=garment_uv(v,N,f)
+    elif mt=='hair':vi,uv,nf=hair_uv(v,f)
     else:vi,uv,nf=np.arange(len(v)),v[:,:2]/.055,f
     push(mt,v[vi],N[vi],uv,C[vi],W[vi],nf)
 # ---------- 眼睛、眼皮、嘴、釦子 ----------
@@ -161,7 +174,7 @@ def tube(Pt,r,col,b,mt,m=8):
         a=np.cross(t,[0,0,1.]);a/=np.linalg.norm(a)+1e-9;e=np.cross(t,a)
         for k in range(m+1):w=k/m*2*np.pi;d=np.cos(w)*a+np.sin(w)*e;v.append(p+d*q);n.append(d)
     v=np.array(v);n=np.array(n);push(mt,v,n,np.zeros((len(v),2)),np.tile(lin(rgb(col)),(len(v),1)),one(b,len(v)),fixf(v,n,gridf(len(Pt),m+1)))
-UPL,LOL=27,-30   # 上、下眼皮打開的位置（度）
+UPL,LOL=24,-29   # 上、下眼皮打開的位置（度）
 def eye(sg):
     s='_l' if sg>0 else '_r';ce=E*[sg,1,1];ring=[(0,'#120b08'),(15,'#120b08'),(15.01,'#3a2116'),(24,'#6b4128'),(30.5,'#54301d'),(30.51,'#2a1a14'),(34,'#2a1a14'),(34.01,'#fbf6ee'),(60,'#f6efe6'),(100,'#d6cac0')];an=[];cl=[]
     for (a,x),(b,y) in zip(ring,ring[1:]):
@@ -181,7 +194,7 @@ def ray(x,y,part,z0=.32,back=False):
     p=np.c_[x,y,np.full(len(np.atleast_1d(x)),z0)].astype(float)
     for _ in range(90):p[:,2]-=np.clip(at(part,p),-.02,.02)*.8
     return p
-u=np.linspace(-1,1,27);p=ray(u*.0245,1.0828+OY+0.0076*u**2-.0008*np.cos(u*9)*np.exp(-(u/.35)**2),0);tube(p+grad(0,p)*.0002,.00125*(1.1-np.abs(u)**3*.6),'#8a4238','head','mouth')
+u=np.linspace(-1,1,27);p=ray(u*.0262,1.0828+OY+0.0076*u**2-.0008*np.cos(u*9)*np.exp(-(u/.35)**2),0);tube(p+grad(0,p)*.0002,.00125*(1.1-np.abs(u)**3*.6),'#8a4238','head','mouth')
 for y in(1.055,.990,.925,.860,.795):
     p=ray(np.zeros(1),np.full(1,y),4)[0];n=grad(4,p[None])[0];a,b=np.meshgrid(np.linspace(0,np.pi,7),np.linspace(0,2*np.pi,15),indexing='ij');q=np.stack([np.sin(a)*np.cos(b),np.sin(a)*np.sin(b),np.cos(a)],-1).reshape(-1,3);Rz=Rot.align_vectors([n],[[0,0,1]])[0];v=p+Rz.apply(q*[.0058,.0058,.0026])+n*.0012;vn=Rz.apply(q);w=cloth_w(p[None]);push('trim',v,vn,np.zeros((len(v),2)),np.tile(lin(rgb('#f3e6d8')),(len(v),1)),np.repeat(w,len(v),0),fixf(v,vn,gridf(7,15)))
 # ---------- 表情（變形）：同一個公式作用在臉上所有東西 ----------
@@ -192,5 +205,15 @@ def morphs(v):
     mid=g([0,1.083,.108],[.014,.010,.03]);fr=np.c_[-sg*.0012*c,-.0068*c+.0022*mid,0*c]
     bi_=g([.022,1.180,.100],[.018,.014,.03]);bo=g([.068,1.176,.08],[.018,.012,.04]);br=np.c_[-sg*.0022*bi_,.0082*bi_-.0030*bo,.0008*bi_]
     return dict(mouthSmile=sm,mouthFrown=fr,browInnerUp=br)
+# ---------- 頭縮小到接近真人比例（以脖子為中心，臉寬再收一點） ----------
+HK=np.array([.835,.875,.865]);PV=np.array([0,1.205,-.010]);RAW={}
+def shrink(v,w): return PV+(v-PV)*(1-(1-HK)*np.asarray(w)[...,None])
+for m,l in prim.items():
+    for i,q in enumerate(l):
+        w=q[4][:,bi['head']]+q[4][:,bi['lid_l']]+q[4][:,bi['lid_r']]
+        if w.max()>.01:
+            RAW.setdefault(m,{})[i]=q[0].copy();w=ss(1.175,1.245,q[0][:,1]+.35*q[0][:,2]) if m=='AgedSkin' and i==0 else w;l[i]=(shrink(q[0],w),)+q[1:]
+for n in('head','lid_l','lid_r'):pos[bi[n]]=shrink(pos[bi[n]],1.);
+J['head']=pos[bi['head']]
 exec(open('poser.py').read())
 exec(open('export.py').read())
