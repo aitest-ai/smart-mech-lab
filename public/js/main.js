@@ -93,7 +93,7 @@ function bringFrom() {
 function useTask(id) {
   TASK = TASKS[id]; CLS = Object.keys(TASK.classes); S.task = id;
   if (id === 't4') bringFrom();
-  $('taskSel').value = id; ED.setClasses(Object.values(TASK.classes), TASK.actions, { t2: '阿嬤在哪裡', t4: '他在哪裡' }[id]); if (STAGE) STAGE.setDoorTask(isDoor());
+  $('taskSel').value = id; ED.setClasses(Object.values(TASK.classes), TASK.actions, id === 't2' || id === 't4'); if (STAGE) STAGE.setDoorTask(isDoor());
   $('studioView').hidden = isHouse(); $('houseView').hidden = !isHouse();
   $('teachHint').textContent = isHouse() && !isItems() ? '選房間、阿嬤的樣子和籃子。按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : isItems() ? '選一個人，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : '選一樣東西，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。';
   stopBurst(); renderQuiz(null); $('report').innerHTML = ''; $('tl').innerHTML = ''; $('live').textContent = ''; $('clock').textContent = '';

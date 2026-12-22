@@ -438,6 +438,8 @@ export async function createStage(container) {
   const clock = new THREE.Clock(); let running = true, lastFace = 0;
   function frame() {
     if (!running) return;
+    // 看不到畫面時（在編程式、或畫面被收起來）不重畫，把電腦留給積木；動作計時照常，回來就接著播
+    if (!renderer.domElement.offsetParent) { setTimeout(() => requestAnimationFrame(frame), 250); clock.getDelta(); return; }
     const real = Math.min(0.4, clock.getDelta()), dt = Math.min(0.05, real); faceT += dt;
     blinkT = faceT % 4.3 > 4.16 ? 1 : 0; showMood(true); headRestore(); mixer.update(dt); gran.updateMatrixWorld(true); if (!orbit) headApply(); if (orbit) orbit.update(); else placeCamera(real);
     if (carry) { parts.tray.getWorldPosition(bubV); setOnSurface(carry.node, bubV.x, bubV.y + 0.012, bubV.z, R.yaw, 0); carry.node.visible = true; }
