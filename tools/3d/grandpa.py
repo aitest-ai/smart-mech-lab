@@ -135,6 +135,36 @@ def glasses():
     return o
 
 # ---------- 4. 姿勢與動作 ----------
+# ---------- 手臂分段扭轉：手肘只負責彎，手掌翻面的角度從手肘到手腕慢慢分散（上臂同理） ----------
+TWN = 3
+def add_twist_bones():
+    bpy.context.view_layer.objects.active = A; pp = A.data.pose_position
+    with bpy.context.temp_override(object=A, active_object=A, selected_objects=[A]):
+        bpy.ops.object.mode_set(mode='EDIT')
+        for s in 'lr':
+            for seg in ('upperarm', 'lowerarm'):
+                b = A.data.edit_bones[f'{seg}_{s}']; h, t = b.head.copy(), b.tail.copy(); ro = b.roll
+                if seg == 'lowerarm': t = A.data.edit_bones['hand_' + s].head.copy()
+                else: t = A.data.edit_bones['lowerarm_' + s].head.copy()
+                for i in range(seg == 'lowerarm', TWN + 1):  # 上臂多一節 tw0，讓肩膀那端不跟著轉
+                    e = A.data.edit_bones.new(f'{seg}_tw{i}_{s}'); e.head = h.lerp(t, i / TWN * 0.9); e.tail = e.head + (t - h).normalized() * 0.04; e.roll = ro; e.parent = b; e.use_connect = False
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for o in (BODY, shirt):
+        T = A.matrix_world.inverted() @ o.matrix_world
+        for s in 'lr':
+            for seg, nxt in (('upperarm', 'lowerarm_'), ('lowerarm', 'hand_')):
+                g = o.vertex_groups.get(f'{seg}_{s}')
+                if not g: continue
+                h = A.data.bones[f'{seg}_{s}'].head_local; d = A.data.bones[nxt + s].head_local - h; L = d.length; d = d.normalized()
+                G = ([g] if seg == 'lowerarm' else []) + [o.vertex_groups.new(name=f'{seg}_tw{i}_{s}') for i in range(seg == 'lowerarm', TWN + 1)]
+                for v in o.data.vertices:
+                    w = next((x.weight for x in v.groups if x.group == g.index), 0)
+                    if w <= 0: continue
+                    f = max(0, min(1, ((T @ v.co) - h).dot(d) / L)); f = f * TWN; i = min(TWN - 1, int(f)); r = f - i
+                    g.remove([v.index])
+                    if 1 - r > 1e-3: G[i].add([v.index], w * (1 - r), 'REPLACE')
+                    if r > 1e-3: G[i + 1].add([v.index], w * r, 'REPLACE')
+add_twist_bones()
 A.data.pose_position = 'POSE'
 bpy.context.view_layer.objects.active = A
 PB = A.pose.bones
@@ -270,18 +300,20 @@ def arm_ik(s, T, out):
     u = T - S; D = min(u.length, (L1 + L2) * 0.995); u.normalize(); a = (L1 * L1 - L2 * L2 + D * D) / (2 * D); h = math.sqrt(max(0, L1 * L1 - a * a)); r = math.radians(out)
     q = Vector((sx * math.sin(r), 0.35 * math.cos(r), -math.cos(r))); q = (q - u * q.dot(u)).normalized(); E = S + u * a + q * h
     aim('upperarm_' + s, E - S); aim('lowerarm_' + s, S + u * D - PB['lowerarm_' + s].head)
-def rest_hand(s, k, ok=0.004):
-    """手輕輕放在大腿上（k＝大腿的哪裡），手臂不能穿過衣服：先找手肘張開多少，不夠再把手往前、往外挪"""
-    sx = 1 if s == 'l' else -1; b = cloth(); best = None
-    def put(o, dx, dk, up):
-        th = PB['thigh_' + s]; p = th.head.lerp(th.tail, k + dk); x = p.x + sx * dx; T = Vector((x, p.y, surf_top(x, p.y) + 0.03 + up)); arm_ik(s, T, o)
-        fa = bdir('lowerarm_' + s); td = (th.tail - th.head).normalized(); aim('hand_' + s, (fa.x * 0.2 + td.x, td.y, td.z - 0.12)); twist_palm(s, (sx * 0.1, 0, -1)); relax_hand(s, 0.3); return pen(s, b)
+def rest_hands(k, sides='lr'):
+    """雙手輕輕放在大腿上，左右一樣：手肘自然垂在身側、不往後拉、不穿過衣服"""
     import itertools
-    for dk, up, dx, o in itertools.product((0, 0.08, 0.16), (0, 0.012), (0, 0.02), (15, 30, 45, 60)):
-        e = put(o, dx, dk, up)
-        if best is None or e < best[0] - 0.001: best = (e, o, dx, dk, up)
-        if e <= ok: break
-    print('REST', s, 'pen', round(put(*best[1:]), 4), best[1:])
+    b = cloth(); best = None
+    def put(s, o, dx, dk):
+        sx = 1 if s == 'l' else -1; th = PB['thigh_' + s]; p = th.head.lerp(th.tail, k + dk); x = p.x + sx * dx; arm_ik(s, (x, p.y, surf_top(x, p.y) + 0.018), o)
+        td = (th.tail - th.head).normalized(); aim('hand_' + s, (td.x - sx * 0.12, td.y, td.z - 0.1)); twist_palm(s, (-sx * 0.3, 0, -1)); relax_hand(s, 0.3)
+        u, l = bdir('upperarm_' + s), bdir('lowerarm_' + s)
+        return 1000 * max(0, pen(s, b) - 0.007) + abs(o - 15) / 30 + dx * 8 + abs(math.degrees(u.angle(l)) - 65) / 25 + max(0, u.y) * 6 + max(0, -u.y - 0.45) * 5
+    for q in itertools.product((8, 15, 25, 35), (0, 0.02, 0.04), (0, 0.12, 0.24, 0.36)):
+        c = sum(put(s, *q) for s in sides)
+        if best is None or c < best[0]: best = (c, q)
+    for s in sides: put(s, *best[1])
+    print('REST', sides, best)
 def free_arm(s, ok=0.004, lim=30):
     """手臂垂著或躺著的姿勢：往外轉到不碰衣服"""
     b = cloth(); t = 0; sg = -1 if s == 'l' else 1
@@ -310,7 +342,7 @@ def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳�
             aim('calf_' + s, (sx * 0.04, -math.sin(math.radians(fwd)), -math.cos(math.radians(fwd))))
             aim('foot_' + s, REST_FOOT[s])
     legs(0.06, 6)  # 大腿微微往膝蓋低一點、小腿稍微往前；之後 bake 會把整個人往下放到腳底貼地
-    for s in 'lr': rest_hand(s, 0.6)
+    rest_hands(0.55)
 def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手臂貼著身體、手放在肚子旁邊
     reset(); legs_straight(0.06)
     for s, sx in (('l', 1), ('r', -1)):
@@ -387,7 +419,7 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
             if abs(heel - 0.012) < 0.006: break
             rot('thigh_' + s, X, -1.5 if heel < 0.012 else 1.5)
     settle('upperarm_r', 'r'); twist_palm('r', (0, 0, -1))
-    rest_hand('l', 0.75)
+    rest_hands(0.7, 'l')
     relax_hand('r', 0.12)
 def pose_bed_sit(drop=0.0):  # 在床上坐起來：上半身直起來、腿往前伸、雙手放在大腿上
     reset(); legs_straight(0.06)
@@ -395,7 +427,7 @@ def pose_bed_sit(drop=0.0):  # 在床上坐起來：上半身直起來、腿往�
     rot('spine_01', X, -6); rot('spine_03', X, 6); rot('head', X, 4)
     c = A.matrix_world @ PB['pelvis'].head; seat = low_all(lambda q: abs(q.x) < 0.2 and q.y > c.y - 0.12)  # 屁股貼著床，腳跟對齊（坐在墊子上時腳跟低 drop）
     for s in 'lr': level('thigh_' + s, 'foot_', s, X, seat - drop)
-    for s in 'lr': rest_hand(s, 0.62)
+    rest_hands(0.55)
 def pose_floor_sit(): pose_bed_sit(0.085)  # 坐在地上的坐墊看電視：屁股在墊子上、腳放地板
 def pose_side():  # 側睡：膝蓋微彎、下面的手墊在枕頭邊、上面的手放在身前
     reset(); legs_straight()
@@ -407,10 +439,31 @@ def pose_side():  # 側睡：膝蓋微彎、下面的手墊在枕頭邊、上面
     rot('head', Y, -9); twist_palm('r', (0, 0, 1)); relax_hand('l', 0.35); relax_hand('r', 0.25)
     c = A.matrix_world @ PB['pelvis'].head; mat_z = low_all(lambda q: (q - c).length < 0.25); fr = min('lr', key=lambda q: PB['hand_' + q].head.y)
     level('lowerarm_' + fr, 'hand_', fr, (1, 0, 0), mat_z, 60)
+def frame(name):
+    """骨頭從原始姿勢轉了多少（骨架座標）"""
+    return PB[name].matrix.to_3x3() @ A.data.bones[name].matrix_local.to_3x3().inverted()
+def rest_dir(a, b): return (A.data.bones[b].head_local - A.data.bones[a].head_local).normalized()
+def finish_arms(label=''):
+    """擺完姿勢後整理手臂：上臂轉到手肘彎的方向正確、前臂的扭轉分段"""
+    for s, sg in (('l', 1), ('r', -1)):
+        U, L, H = 'upperarm_' + s, 'lowerarm_' + s, 'hand_' + s
+        u = (PB[L].head - PB[U].head).normalized(); l = (PB[H].head - PB[L].head).normalized(); bend = math.degrees(u.angle(l))
+        ru, rl = rest_dir(U, L), rest_dir(L, H); n0 = (frame(U) @ ru.cross(rl)).normalized(); n0 = (n0 - u * n0.dot(u)).normalized(); n1 = u.cross(l).normalized()
+        hinge = math.degrees(math.atan2(n0.cross(n1).dot(u), n0.dot(n1))) * max(0, min(1, (bend - 12) / 25))
+        fm = {n: PB[n].matrix.copy() for n in (L,)}
+        rot(U, u, hinge); PB[L].matrix = fm[L]; bpy.context.view_layer.update()
+        rel = (frame(U).inverted() @ frame(L)).to_quaternion(); tw = 2 * math.degrees(math.atan2(Vector((rel.x, rel.y, rel.z)).dot(rl), rel.w)); tw = (tw + 180) % 360 - 180
+        t = tw * sg; keep = max(-70, min(115, t if t > -140 else 115)) * sg  # 真人前臂能轉的範圍
+        rot(L, l, -tw)          # 前臂本身不扭
+        rot(H, l, keep)         # 手掌轉到該有的方向
+        for i in range(1, TWN + 1): rot(f'lowerarm_tw{i}_{s}', l, keep * i / TWN)
+        # 肩膀那一端不跟著上臂轉，越靠近手肘轉越多
+        for i in range(TWN + 1): rot(f'upperarm_tw{i}_{s}', u, -hinge * (1 - i / TWN))
+        print('ARM', label, s, 'bend %.0f' % bend, 'roll %.0f' % hinge, 'twist %.0f' % tw, '->', '%.0f' % keep)
 def bake(name, poser, frames=120, breathe=1.0):
     """把姿勢做成一段會輕微呼吸的動作，最低點貼齊地面（z=0）"""
     act = bpy.data.actions.new(name); A.animation_data_create(); A.animation_data.action = act
-    poser(); base_z = lowest()
+    poser(); finish_arms(name); base_z = lowest()
     b = cloth(); print('PEN', name, [(round(w * 100, 1), t) for w, t in (pen(q, b, True) for q in 'lr')])
     move('pelvis', (0, 0, -base_z))
     snap = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy()) for pb in PB}
