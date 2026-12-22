@@ -3,7 +3,7 @@ def stand():
     p=Pose();p.rot('spine','x',1.5).rot('spine2','x',2.5).rot('chest','x',4).rot('neck','x',-1).rot('head','x',-5)
     for s,q in(('_l',1),('_r',-1)):
         p.rot('clav'+s,'z',-q*4);p.rot('thigh'+s,'x',-3).rot('shin'+s,'x',7);p.R['foot'+s]=p.R['toe'+s]=I
-        a=p.j('arm'+s);arm_ik(p,s,a+[q*.050,-.973*(UA+FA),.055],[q*.45,0,-1],[-q*1,0,-.12],[q*.05,-1,.12],(16,20))
+        a=p.j('arm'+s);arm_ik(p,s,a+[q*.068,-.973*(UA+FA),.055],[q*.45,0,-1],[-q*1,0,-.12],[q*.05,-1,.12],(16,20))
     return ground(p)
 def sit():
     p=Pose();p.rot('hips','x',-7).rot('spine','x',4).rot('spine2','x',6).rot('chest','x',6).rot('neck','x',2).rot('head','x',-8)
@@ -23,6 +23,14 @@ def fallen():
     for s in('_l','_r'):
         if s==lo or low(p,'legall'+s)<ref:print(level(p,'thigh'+s,'legall'+s,ref,part='foot'+s))
         print(s,low(p,'lowarm'+s)-ref,level(p,'arm'+s,'lowarm'+s,ref+.004,lim=45,part='fore'+s),level(p,'fore'+s,'hand'+s,ref,lim=40))
+    # 上面那隻手：從胸前伸出來、手掌撐在地上（動作捕捉的手臂會穿進身體）
+    c=p.j('chest');best=None
+    for dx in(-.10,-.04,.02,.08):
+        for dz in(.26,.31,.36):
+            for py in(.6,1.2):
+                q=p.copy();arm_ik(q,'_r',[c[0]+dx,ref+.050,c[2]+dz],[-.5,py,.5],[0,-1,0],[.35,0,.94],(8,12));level(q,'fore_r','hand_r',ref,lim=20);g=min(pen(q,'_r','fore'),pen(q,'_r'));g=min(g,.012)-.02*abs(dx)
+                if best is None or g>best[0]:best=(g,q,dx,dz,py)
+    p=best[1];print('fallen 右手',best[0],best[2:])
     level(p,'neck','head',ref+.004,lim=30);print(lowest_part(p));return ground(p)
 def fallen_sit():
     """跌坐在地上：一腳伸直、一腳彎著，右手往後撐地，左手扶膝蓋"""
@@ -44,18 +52,28 @@ def bed_sit():
     ref=min(low(p,'butt'),low(p,'pelvis'))
     for s in('_l','_r'):level(p,'thigh'+s,'foot'+s,ref,lim=45)
     for s,q,fr in(('_l',1,.60),('_r',-1,.52)):
-        k=p.j('shin'+s);h=p.j('thigh'+s);n=np.array([q*.12,1,0]);arm_ik(p,s,h+(k-h)*fr+unit(n)*LAP+[q*.012,0,0],[q*.62,-.25,-1],-n+[0,0,-.1],[-q*.30,-.10,1],(10,14));ax=np.cross(p.R['hand'+s].apply(d7*[q,1,1]),[0,1,0]);print('touch bs',touch(p,s,'arm',ax,0.,20))
+        k=p.j('shin'+s);h=p.j('thigh'+s);n=np.array([q*.12,1,0]);arm_ik(p,s,h+(k-h)*fr+unit(n)*LAP+[q*.012,0,0],[q*.85,-.20,-1],-n+[0,0,-.1],[-q*.34,-.10,1],(10,14));ax=np.cross(p.R['hand'+s].apply(d7*[q,1,1]),[0,1,0]);print('touch bs',touch(p,s,'arm',ax,0.,20))
     return ground(p)
 def sit_up(A,B,secs=3.0,fps=20):
     """躺著 → 手撐床坐起來：真人躺下的動作倒著播，頭尾接到 Lie 和 BedSit"""
     r=mocap('114_11',500).R['hips'].apply([0,0,1]);yaw=-np.degrees(np.arctan2(r[0],r[2]));K=[(0.,A)];fr=[915,885,860,835,805,770,720,650]
     for i,f in enumerate(fr):K.append((.24+.5*i/(len(fr)-1),ground(mocap('114_11',f).rot('hips','y',yaw))))
-    K.append((1.,B));out=[]
+    U=B.copy()
+    for s in('_l','_r'):U.rot('arm'+s,'x',-20)
+    K.append((.88,U));K.append((1.,B));out=[]   # 手先舉在腿上方，再放下來
     for i in range(int(secs*fps)+1):
         t=i/(secs*fps);j=max(k for k in range(len(K)-1) if K[k][0]<=t);u=(t-K[j][0])/(K[j+1][0]-K[j][0]);u=u*u*(3-2*u) if j in(0,len(K)-2) else u;q=Pose()
         for k in KEY:q.R[k]=half(K[j][1].R[k],K[j+1][1].R[k],u)
         q.lid=0;out.append(ground(q))
-    return out
+    # 手的路線會穿過肚子：哪一格陷進去，就把那隻手臂往外張開，再把張開的角度前後抹順
+    from scipy.ndimage import gaussian_filter1d,maximum_filter1d
+    for s,sg in(('_l',1),('_r',-1)):
+        A_=[]
+        for q in out:
+            ax=q.R['chest'].apply([0,0,1]);a=next((a for a in range(0,84,4) if min(pen(q.copy().rot('arm'+s,ax,sg*a),s),pen(q.copy().rot('arm'+s,ax,sg*a),s,'fore'))>-.002),80);A_.append(a)
+        A_[0]=A_[-1]=0;f=gaussian_filter1d(maximum_filter1d(np.array(A_,float),7),2.2);f*=np.minimum(1,np.minimum(np.arange(len(f)),np.arange(len(f))[::-1])/4);print('張開',s,f.round().astype(int).tolist()[::4])
+        for q,a in zip(out,f):q.rot('arm'+s,q.R['chest'].apply([0,0,1]),sg*a)
+    return [ground(q) for q in out]
 def limb_dir(p,s,t,k,front):
     m=np.array([1 if s=='_l' else -1,1,1]);p.R['thigh'+s]=mapf(J['shin']*m-J['thigh']*m,[0,0,1],t,front);p.R['shin'+s]=mapf((J['foot']-J['shin'])*m,[0,0,1],k,front)
     x=p.R['shin'+s].apply([1,0,0]);p.R['foot'+s]=p.R['toe'+s]=Rot.from_rotvec(np.radians(28)*x)*p.R['shin'+s]

@@ -98,3 +98,11 @@ subprocess.run(['/tmp/npm/node_modules/.bin/gltf-transform','quantize',OUT+'.glb
 print(OUT,'三角面',tris,'頂點',len(V_),'KB',(len(js)+len(buf))//1024,'高',round(V_[:,1].max(),3))
 for k,p in POSES.items():
     print(k,'扭轉',p.tw,'最低',round(low(p,'all')*1000,1),{r:round(low(p,r)*1000) for r in('pelvis','back','head','hand_l','hand_r','foot_l','foot_r')},'手陷入mm',[round(pen(p,s)*1000,1) for s in('_l','_r')],'前臂',[round(pen(p,s,'fore')*1000,1) for s in('_l','_r')])
+bad=[]
+for k,l in {**{a:[p] for a,p in POSES.items()},**CLIPS}.items():
+    w={}
+    for i,p in enumerate(l):
+        for s in('_l','_r'):
+            for r in('hand','fore'):g=pen(p,s,r);w[r+s]=min(w.get(r+s,(9,0)),(round(g*1000,1),i))
+    bad+=[(k,a,b) for a,b in w.items() if b[0]<-5]
+print('手臂陷入檢查（超過 5mm 才列出）:',bad or '全部正常')
