@@ -66,8 +66,9 @@ F elder(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(eS,mul(eD,UA)),wr=add(e
   case 1:{V h=v(p.x,p.y-OY,p.z-.006f);float az=atan2f(fabsf(h.x),h.z+.02f);
     float up=ell(h,v(0,1.186f,-.020f),v(.1165f,.1150f,.1245f)),n=sqrtf(h.x*h.x/(.1165f*.1165f)+(h.z+.020f)*(h.z+.020f)/(.1245f*.1245f));float lo=(n-1+.10f*mx(0,1.186f-h.y)/.1f)*.118f;float sk=h.y>1.186f?up:lo;
     float yl=1.240f-.030f*ss(.35f,.85f,az)-.057f*ss(.70f,1.22f,az)-.080f*ss(1.68f,1.98f,az);sk=smax(sk,yl-h.y,.016f);sk=smax(sk,-ell(h,v(0,1.12f,-.012f),v(.100f,.085f,.105f)),.006f);float d=curls(p,sk);
-    float x0=.0325f+.0012f*sinf(h.z*95),R=sqrtf(h.x*h.x+(h.y-1.186f)*(h.y-1.186f)+(h.z+.016f)*(h.z+.016f))-.1125f;float w=.30f*(R-.0030f)-.012f*ss(.0f,-.035f,h.z);   // 分線：看得到頭皮
-    if(h.y>1.2f&&w>-.01f)d=smax(d,(w-fabsf(h.x-x0))*.95f,.0035f);return d;}
+    float x0=.0325f+.0012f*sinf(h.z*95),q2=(h.x-x0)/.0105f,q3=(h.x-x0)/.0024f,on=ss(-.045f,.010f,h.z)*ss(1.20f,1.225f,h.y);   // 分線：兩側頭髮慢慢變薄，不切開
+    float fill=ell(h,v(0,1.186f,-.014f),v(.1238f,.1222f,.1318f));fill=smax(fill,fabsf(h.x-x0)-.013f,.016f);fill=smax(fill,-.030f-h.z,.02f);fill=smax(fill,1.222f-h.y,.012f);d=smin(d,fill,.0060f);   // 補平髮根之間的小凹洞
+    d+=on*(.0036f*expf(-q2*q2)+.0009f*expf(-q3*q3));return d;}
   case 2:{V q2=sub(a,eS);float t=dot(q2,eD),n=q2.x*(-.7071f)+q2.y*(-.7071f);float d=limb(t,n,a.z-(-.012f+(t>UA?(t-UA)/FA*.010f:0)),TA,11);d=smax(d,t-(UA+FA+.012f),.010f);
     d=smin(d,ell(a,v(el.x-.004f,el.y-.004f,el.z-.0265f),v(.0125f,.0125f,.0090f)),.012f);                        // 手肘骨
     d=smin(d,ell(a,add(wr,v(.0095f-.012f,.0095f+.012f,-.0150f)),v(.0062f,.0062f,.0055f)),.007f);                 // 手腕外側的小骨頭

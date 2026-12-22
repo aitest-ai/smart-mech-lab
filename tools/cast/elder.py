@@ -56,7 +56,7 @@ def make_hair():
     D=lambda az,y:np.array([np.sin(az)*np.sqrt(max(0,1-max(y,0)**2)),y,np.cos(az)*np.sqrt(max(0,1-max(y,0)**2))])
     for sd,n,lay in((-1,17,0),(-1,12,1),(1,13,0),(1,9,1)):                     # 前面：從左側分線往兩邊撥
         for i in range(n):
-            u=np.clip((i+.5*lay)/(n-1),0,1);th=.47+1.38*u;S=np.array([.27+sd*.035,np.sin(th),np.cos(th)*.96])
+            u=np.clip((i+.5*lay)/(n-1),0,1);th=.47+1.38*u;S=np.array([.27+sd*.012,np.sin(th),np.cos(th)*.96])
             if sd<0: M=D(-.58-.68*u,.36+.48*u);E_=D(-1.64-.30*u,-.215-.36*u**1.5)
             else: M=D(.84+.50*u,.27+.50*u);E_=D(1.64+.30*u,-.215-.36*u**1.5)
             if lay:E_=E_+[0,rs.uniform(.02,.14),0]
@@ -188,7 +188,7 @@ for k,(mt,col,h,tri,(lo,hi)) in P.items():
     N=grad(k,v);A=ao(v,N,(5,6) if k==6 else None);C=np.tile(rgb(col),(len(v),1))
     if mt=='AgedSkin':C=skincol(k,v)
     if mt=='hair':
-        A=np.clip(1-(1-A)*.75,.45,1);hz=v[:,2]-.006;pl=np.exp(-((v[:,0]-.0325-.0012*np.sin(hz*95))/.0016)**2)*ss(-.03,.0,hz)*(v[:,1]>1.215+OY);C=C+(rgb('#d9ab90')-C)*(.55*pl)[:,None];A=A+(1-A)*.6*pl   # 分線：細細一條淡淡的頭皮色
+        A=np.clip(1-(1-A)*.75,.45,1);hz=v[:,2]-.006;pl=np.exp(-((v[:,0]-.0325-.0012*np.sin(hz*95))/.0022)**2)*ss(-.03,.0,hz)*(v[:,1]>1.215+OY);C=C+(rgb('#d9ab90')-C)*(.38*pl)[:,None];A=A+(1-A)*.6*pl   # 分線：細細一條淡淡的頭皮色
     if mt=='pants':C=C*(1+.03*noise(v,30)[:,None])
     C=lin(np.clip(C,0,1))*(A[:,None]**np.array([.80,1.05,1.12]) if mt=='AgedSkin' else A[:,None]);W=part_w(k,v,f)
     if mt=='blouse':vi,uv,nf=garment_uv(v,N,f)
