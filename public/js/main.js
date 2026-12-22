@@ -5,14 +5,14 @@ import { RULES, TASKS, OUTCOME, ACT_NAME, ROOM_NAME, compileProject, mission, Br
 import * as VIS from './vision.js';
 import * as ED from './scratch.js';
 import * as SFX from './sfx.js';
-import { SCENES, makeItem, roomOf, LIGHT_OF, T2_SHOTS, T2_ROOMS, T2_POSES, t2Shot, makeT2, LOOKS, T3_TRAIN, T3_NEW, makeT3 } from './scenes.js';
+import { SCENES, makeItem, roomOf, LIGHT_OF, T2_SHOTS, T2_ROOMS, T2_POSES, t2Shot, makeT2, LOOKS, T3_TRAIN, T3_NEW, makeT3, T4_ITEMS, makeT4 } from './scenes.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const COLOR = ['var(--pill)', 'var(--snack)', 'var(--other)'];
 let TASK = TASKS.t1, CLS = Object.keys(TASK.classes);
-const isDoor = () => TASK.studio === 'door', isHouse = () => TASK.studio === 'house' || isDoor(); // 都在 3D 的家裡拍；題目 3 拍門口的人
+const isDoor = () => TASK.studio === 'door', isHouse = () => TASK.studio === 'house' || isDoor(), isItems = () => isHouse() && !!TASK.perItem, itemSrc = () => isDoor() ? LOOKS : T4_ITEMS; // 都在 3D 的家裡拍；題目 3 拍門口的人
 const colorOf = c => COLOR[CLS.indexOf(c) % COLOR.length];
 const POSE_NAME = { Sit: '坐著', Idle: '站著', Lie: '躺在床上', Fallen: '倒在地上', FallenSit: '跌坐在地上' };
 const shotOf = id => T2_SHOTS.find(s => s.id === id);
@@ -20,7 +20,7 @@ let toastT = null;
 const toast = (t, ms = 3000) => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, ms); };
 
 /* ---------- 存檔：每一題的照片（只記拍攝參數）和程式分開存 ---------- */
-const BLANK = () => ({ task: 't1', ph: {}, tab: 'teach', bin: {}, runs: 0, briefed: {}, shot: 'Sit@living', light: 'day', quiz: {}, look: 'son_a' });
+const BLANK = () => ({ task: 't1', ph: {}, tab: 'teach', bin: {}, runs: 0, briefed: {}, shot: 'Sit@living', light: 'day', quiz: {}, look: 'son_a', look4: 'pa_Sit' });
 let S = BLANK(), USER = null, PROJECTS = {}, STARTERS = {}, BEST = {}, saveT = null, dirtyProj = false;
 const phSaved = () => (S.ph[TASK.id] = S.ph[TASK.id] || []);
 const bin = () => (CLS.includes(S.bin[TASK.id]) ? S.bin[TASK.id] : CLS[0]);
@@ -58,7 +58,7 @@ async function init() {
   $('login').hidden = true; $('who').textContent = USER.name;
   try {
     const [d, s1, s2, s3] = await Promise.all([api('save'), fetch('/projects/starter.json').then(r => r.text()), fetch('/projects/starter_t2.json').then(r => r.text()), fetch('/projects/starter_t3.json').then(r => r.text())]);
-    S = Object.assign(BLANK(), d.data || {}); STARTERS = { t1: s1, t2: s2, t3: s3 }; readProjects(d.project || null);
+    S = Object.assign(BLANK(), d.data || {}); STARTERS = { t1: s1, t2: s2, t3: s3, t4: s2 }; readProjects(d.project || null);
     if (typeof S.bin !== 'object' || !S.bin) S.bin = {}; // 舊存檔：bin 是字串
     if (typeof S.quiz !== 'object' || !S.quiz) S.quiz = {};
     if (typeof S.briefed !== 'object' || !S.briefed) S.briefed = S.briefed ? { t1: 1 } : {};
@@ -84,11 +84,18 @@ function renderBest() {
 }
 
 /* ---------- 換題目 ---------- */
+// 題目 4 第一次打開：把題目 2 教阿嬤的照片和程式帶過來
+function bringFrom() {
+  if (S.ph.t4) return; const n = {}, out = [];
+  for (const p of S.ph.t2 || []) { const s = p && p.pose && shotOf(p.pose.s), id = s && 'ma_' + s.pose; if (!T4_ITEMS[id] || T4_ITEMS[id].cls !== p.cls || (n[id] = (n[id] || 0) + 1) > TASKS.t4.perItem) continue; const { s: _s, ...r } = p.pose; out.push({ cls: p.cls, pose: { p: id, ...r } }); }
+  S.ph.t4 = out; if (!PROJECTS.t4 && PROJECTS.t2) { PROJECTS.t4 = PROJECTS.t2; dirtyProj = true; } save();
+}
 function useTask(id) {
   TASK = TASKS[id]; CLS = Object.keys(TASK.classes); S.task = id;
-  $('taskSel').value = id; ED.setClasses(Object.values(TASK.classes), TASK.actions, id === 't2'); if (STAGE) STAGE.setDoorTask(isDoor());
+  if (id === 't4') bringFrom();
+  $('taskSel').value = id; ED.setClasses(Object.values(TASK.classes), TASK.actions, { t2: '阿嬤在哪裡', t4: '他在哪裡' }[id]); if (STAGE) STAGE.setDoorTask(isDoor());
   $('studioView').hidden = isHouse(); $('houseView').hidden = !isHouse();
-  $('teachHint').textContent = isHouse() && !isDoor() ? '選房間、阿嬤的樣子和籃子。按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : isDoor() ? '選一個人，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : '選一樣東西，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。';
+  $('teachHint').textContent = isHouse() && !isItems() ? '選房間、阿嬤的樣子和籃子。按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : isItems() ? '選一個人，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : '選一樣東西，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。';
   stopBurst(); renderQuiz(null); $('report').innerHTML = ''; $('tl').innerHTML = ''; $('live').textContent = ''; $('clock').textContent = '';
   PHOTOS = []; renderBest(); renderTeach(); checkReady();
   if (!isHouse() && STUDIO) renderShelf(); // 從題目 2 換回來時，選項要換回攝影棚的
@@ -130,6 +137,12 @@ const BRIEF = {
   <figure><img id="briefB" alt="跌倒"><figcaption><b>跌倒</b>倒在地上，要呼叫家人</figcaption></figure></div>
   <ol class="steps"><li><b>教機甲</b>拍下阿嬤的各種樣子</li><li><b>編程式</b>決定看到什麼要做什麼</li><li><b>出任務</b>先練習，再挑戰檢定</li></ol>
   <p class="mute">沒發現阿嬤跌倒會扣很多分。沒事卻呼叫家人，也會打擾她。</p></div>`,
+  t4: `<img class="hero" src="/img/brief_t4.jpg" alt="阿公坐在地上看電視"><div class="bd"><h2>阿公來作客</h2>
+  <p>阿公來住幾天，一樣請機甲看看他有沒有跌倒。你在題目 2 教阿嬤的照片和程式，都帶過來了。</p>
+  <p>可是阿公有自己的習慣，機甲還認得出來嗎？</p>
+  <div class="medcard"><figure><img id="briefA" alt="坐在地上看電視"><figcaption><b>平常</b>坐在地上看電視</figcaption></figure>
+  <figure><img id="briefB" alt="睡涼蓆"><figcaption><b>休息</b>鋪涼蓆睡午覺</figcaption></figure></div>
+  <ol class="steps"><li><b>考考機甲</b>看看阿嬤和阿公各對幾題</li><li><b>教機甲</b>認錯的再補拍</li><li><b>出任務</b>兩個人都要照顧好</li></ol></div>`,
   t3: `<img class="hero" src="/img/brief_t3.jpg" alt="機甲幫忙應門"><div class="bd"><h2>誰在門口</h2>
   <p>門鈴響了，機甲先用門鈴鏡頭看看是誰，再決定要不要開門。</p>
   <div class="medcard m3"><figure><img id="briefA" alt="家人"><figcaption><b>家人</b>開門</figcaption></figure>
@@ -140,7 +153,8 @@ const BRIEF = {
 };
 async function openBrief() {
   $('briefBody').innerHTML = BRIEF[TASK.id]; $('brief').showModal();
-  if (isDoor()) { const st = await openStage(); if (st && isDoor()) for (const [i, l] of [['briefA', 'dau_a'], ['briefB', 'cou_a'], ['briefC', 'man_a']]) $(i).src = st.shootLook({ p: l, az: 0.25, el: 0.12, k: 1.6, light: 'day' }).img; }
+  if (TASK.id === 't4') { const st = await openStage(); if (st && TASK.id === 't4') for (const [i, l] of [['briefA', 'pa_FloorSit'], ['briefB', 'pa_Side']]) $(i).src = shootItem(st, { p: l, az: 0.35, el: 0.5, k: 1.9, light: 'day' }).img; }
+  else if (isDoor()) { const st = await openStage(); if (st && isDoor()) for (const [i, l] of [['briefA', 'dau_a'], ['briefB', 'cou_a'], ['briefC', 'man_a']]) $(i).src = st.shootLook({ p: l, az: 0.25, el: 0.12, k: 1.6, light: 'day' }).img; }
   else if (TASK.id === 't1') { const st = await openStudio(); if (st) { $('briefA').src = st.propThumb('med'); $('briefB').src = st.propThumb('vitamin'); } }
   else { const st = await openStage(); if (st) { $('briefA').src = st.shootPerson({ az: 0.35, el: 0.55, k: 2.3, light: 'day' }, shotOf('Lie@bedroom')).img; $('briefB').src = st.shootPerson({ az: 0.3, el: 0.5, k: 2.2, light: 'day' }, shotOf('Fallen@living')).img; if (S.tab === 'teach' && isHouse()) openHouse(); } }
 }
@@ -168,7 +182,7 @@ function seg(box, label, items, cur, fn) {
   for (const [k, n] of Object.entries(items)) { const b = el('button', k === cur ? 'on' : '', n); b.onclick = () => { fn(k); renderShelf(); }; box.append(b); }
 }
 function renderShelf() {
-  if (isDoor()) { $('lies').innerHTML = $('bgs').innerHTML = ''; seg($('lights'), '燈光', LIGHT_OF, S.light, k => { stopBurst(); S.light = k; save(); showLook(); }); return; }
+  if (isItems()) { $('lies').innerHTML = $('bgs').innerHTML = ''; seg($('lights'), '燈光', LIGHT_OF, S.light, k => { stopBurst(); S.light = k; save(); showLook(); }); return; }
   if (isHouse()) { // 選房間、姿勢、燈光
     const cur = shotOf(S.shot) || T2_SHOTS[0], go = sh => { stopBurst(); S.shot = sh.id; save(); if (STAGE && houseOn) STAGE.photoMode({ ...sh, light: S.light }); };
     seg($('lies'), '房間', T2_ROOMS, cur.room, k => go(t2Shot(k, cur.pose) || t2Shot(k, 'Idle')));
@@ -190,17 +204,18 @@ function studioRun() { if (STUDIO) { if (!isHouse() && S.tab === 'teach') STUDIO
 let houseOn = false;
 async function openHouse() {
   const st = await openStage(); if (!st || !isHouse() || S.tab !== 'teach' || busy) return;
-  if (!shotOf(S.shot)) S.shot = 'Sit@living'; if (!LOOKS[S.look]) S.look = 'son_a';
-  st.attach($('houseView')); $('houseMsg').hidden = true; houseOn = true; if (isDoor()) { showLook(); renderTeach(); } else st.photoMode({ ...shotOf(S.shot), light: S.light });
+  if (!shotOf(S.shot)) S.shot = 'Sit@living'; if (!LOOKS[S.look]) S.look = 'son_a'; if (!T4_ITEMS[S.look4]) S.look4 = 'pa_Sit';
+  st.attach($('houseView')); $('houseMsg').hidden = true; houseOn = true; if (isItems()) { showLook(); renderTeach(); } else st.photoMode({ ...shotOf(S.shot), light: S.light });
   renderShelf(); VIS.ready().catch(() => {});
 }
-const showLook = () => { if (STAGE && houseOn) STAGE.photoMode({ look: S.look, light: S.light }); };
+const showLook = () => { if (STAGE && houseOn) STAGE.photoMode(isDoor() ? { look: S.look, light: S.light } : { ...T4_ITEMS[S.look4], p: S.look4, light: S.light }); };
+const shootItem = (st, ps) => isDoor() ? st.shootLook(ps) : st.shootPerson(ps, T4_ITEMS[ps.p]); // 用拍攝參數拍某個人
 function leaveHouse() { if (STAGE && houseOn) { STAGE.photoMode(null); STAGE.attach($('view')); } houseOn = false; }
 
 /* ---------- 照片：拍、重拍、算特徵 ---------- */
 // 用拍攝參數重拍（存檔只記參數，畫面和特徵每次載入時重算）
 async function shootPose(pose) {
-  if (isDoor()) { const st = await openStage(); return st && LOOKS[pose.p] ? st.shootLook(pose) : null; }
+  if (isItems()) { const st = await openStage(); return st && itemSrc()[pose.p] ? shootItem(st, pose) : null; }
   if (isHouse()) { const st = await openStage(); return st && shotOf(pose.s) ? st.shootPerson(pose, shotOf(pose.s)) : null; }
   const st = await openStudio(); return st && st.props[pose.p] ? st.shoot(pose) : null;
 }
@@ -221,12 +236,12 @@ function embedAll() {
   return embedding;
 }
 const THUMB = {};
-const thumbOf = id => THUMB[id] || (THUMB[id] = isDoor() ? STAGE.shootLook({ p: id, az: 0.25, el: 0.12, k: 1.6, light: 'day' }).img : STUDIO.propThumb(id));
+const thumbOf = id => THUMB[id] || (THUMB[id] = isItems() ? shootItem(STAGE, { p: id, az: 0.25, el: isDoor() ? 0.12 : 0.45, k: 1.6, light: 'day' }).img : STUDIO.propThumb(id));
 // 有「道具」的題目：題目 1 是攝影棚的東西，題目 3 是門口的人
-const itemIds = () => isDoor() ? (STAGE && STAGE.peopleOk ? T3_TRAIN : []) : STUDIO ? STUDIO.ids : [];
-const itemInfo = id => isDoor() ? LOOKS[id] : STUDIO.props[id];
-const curItem = () => isDoor() ? S.look : STUDIO.state.prop;
-const pickItem = id => { S.bin[TASK.id] = itemInfo(id).cls; if (isDoor()) { S.look = id; showLook(); } else STUDIO.setProp(id); };
+const itemIds = () => isItems() ? (STAGE && STAGE[isDoor() ? 'peopleOk' : 'paOk'] ? isDoor() ? T3_TRAIN : Object.keys(T4_ITEMS) : []) : STUDIO ? STUDIO.ids : [];
+const itemInfo = id => isItems() ? itemSrc()[id] : STUDIO.props[id];
+const curItem = () => isDoor() ? S.look : isItems() ? S.look4 : STUDIO.state.prop;
+const pickItem = id => { S.bin[TASK.id] = itemInfo(id).cls; if (isItems()) { S[isDoor() ? 'look' : 'look4'] = id; showLook(); } else STUDIO.setProp(id); };
 const itemCount = id => PHOTOS.filter(p => p.pose.p === id).length;
 function photoImg(ph) {
   const im = el('img'); im.src = ph.img; im.alt = '照片'; im.title = '拿掉這張';
@@ -262,7 +277,7 @@ const room4 = () => TASK.perItem ? TASK.perItem - itemCount(curItem()) : RULES.M
 function fullMsg() { toast(!TASK.perItem ? `「${TASK.classes[bin()]}」最多 ${RULES.MAX_PHOTOS} 張，點照片可以拿掉一些。` : `「${itemInfo(curItem()).name}」最多 ${TASK.perItem} 張，點照片可以拿掉一些。`); }
 function takeOne() {
   let shot; const cls = curCls();
-  if (isHouse()) { const ps = STAGE.photoPose(); shot = isDoor() ? STAGE.shootLook(ps) : STAGE.shootPerson(ps, shotOf(ps.s)); if (isDoor()) STAGE.keepView(); } else shot = STUDIO.capture();
+  if (isHouse()) { const ps = STAGE.photoPose(); shot = isItems() ? shootItem(STAGE, ps) : STAGE.shootPerson(ps, shotOf(ps.s)); if (isDoor()) STAGE.keepView(); } else shot = STUDIO.capture();
   const vf = document.querySelector((isHouse() ? '#houseView' : '#studioView') + ' .vf'); vf.classList.remove('flash'); void vf.offsetWidth; vf.classList.add('flash');
   SFX.play('shutter'); PHOTOS.push({ cls, pose: shot.pose, img: shot.img, rgba: shot.rgba, n: ++photoN }); syncPhotos(); telEdit(); renderTeach();
 }
@@ -296,6 +311,10 @@ async function quizSet() {
     list.sort((a, b) => CLS.indexOf(a.cls) - CLS.indexOf(b.cls));
     for (const ev of list) { const s = st.lookVisitor(ev), L = LOOKS[ev.visitor.look]; out.push({ img: s.img, rgba: s.rgba, cls: ev.cls, key: L.train ? ev.visitor.look : 'new', name: L.name }); }
     if (houseOn) showLook(); else st.visitor(null);
+  } else if (isItems()) { // 題目 4：阿嬤九題、阿公九題
+    const st = await openStage(), list = ['ma_Sit', 'ma_Sit', 'ma_Idle', 'ma_Lie', 'ma_Lie', 'ma_Fallen', 'ma_Fallen', 'ma_FallenSit', 'ma_FallenSit', 'pa_Sit', 'pa_Idle', 'pa_FloorSit', 'pa_FloorSit', 'pa_Lie', 'pa_Side', 'pa_Side', 'pa_Fallen', 'pa_FallenSit'].map(k => makeT4(R, k));
+    for (const ev of list) { const s = st.lookPerson(ev); out.push({ img: s.img, rgba: s.rgba, cls: ev.cls, key: ev.key, name: T4_ITEMS[ev.key].name, grp: ev.grandma.who === 'pa' ? '阿公' : '阿嬤' }); }
+    if (houseOn) showLook();
   } else if (isHouse()) {
     const st = await openStage(), per = {}, list = [];
     for (let i = 0; i < 400 && list.length < 18; i++) { const ev = makeT2(R); if ((per[ev.cls] || 0) >= 6) continue; per[ev.cls] = (per[ev.cls] || 0) + 1; list.push(ev); }
@@ -313,13 +332,13 @@ async function quizSet() {
 function quizTip(rs) {
   const bad = {}; for (const r of rs) if (!r.ok) bad[r.q.key] = (bad[r.q.key] || 0) + 1;
   if (isDoor()) { const olds = Object.keys(bad).filter(k => k !== 'new'); if (bad.new && !olds.length) return `教過的人都認對了！還有 ${bad.new} 題是沒拍過的打扮，編程式時可以用「信心」，不確定就請阿嬤確認。`; delete bad.new; }
-  const num = k => isHouse() && !isDoor() ? PHOTOS.filter(p => shotOf(p.pose.s)?.pose === k).length : itemCount(k);
+  const num = k => isHouse() && !isItems() ? PHOTOS.filter(p => shotOf(p.pose.s)?.pose === k).length : itemCount(k);
   const k = Object.keys(bad).sort((a, b) => bad[b] - bad[a] || num(a) - num(b))[0];
   if (!k) return '全部認對了！可以去編程式了。';
-  const n = num(k), nm = isHouse() && !isDoor() ? POSE_NAME[k] : itemInfo(k).name, head = `「${nm}」答錯 ${bad[k]} 題，`;
+  const n = num(k), nm = isHouse() && !isItems() ? POSE_NAME[k] : itemInfo(k).name, head = `「${nm}」答錯 ${bad[k]} 題，`;
   if (!n) return head + '因為還沒有拍過它。';
   if (n < 5) return head + `現在只有 ${n} 張照片，再多拍幾張。`;
-  const ps = PHOTOS.filter(p => isHouse() && !isDoor() ? shotOf(p.pose.s)?.pose === k : p.pose.p === k).map(p => p.pose), kinds = f => new Set(ps.map(f)).size;
+  const ps = PHOTOS.filter(p => isHouse() && !isItems() ? shotOf(p.pose.s)?.pose === k : p.pose.p === k).map(p => p.pose), kinds = f => new Set(ps.map(f)).size;
   if (isHouse()) { const no = Object.keys(LIGHT_OF).find(l => l !== 'day' && !ps.some(p => p.light === l)); return head + (no ? `「${LIGHT_OF[no]}」的燈光也拍幾張。` : '換沒拍過的角度再拍幾張。'); }
   if (k !== 'remote' && kinds(p => p.lie ? 1 : 0) < 2) return head + (ps[0].lie ? '直立的樣子也拍幾張。' : '倒下的樣子也拍幾張。');
   if (kinds(p => p.light) < 2) return head + '換個燈光再拍幾張。';
@@ -331,7 +350,8 @@ function renderQuiz(rs) {
   const q = el('div', 'qz2');
   if (rs) {
     const ok = rs.filter(r => r.ok).length;
-    q.append(el('div', 'ans', `${rs.length} 題答對 ${ok} 題`), el('p', 'tip', esc(quizTip(rs))));
+    const grp = [...new Set(rs.map(r => r.q.grp).filter(Boolean))].map(g => { const l = rs.filter(r => r.q.grp === g), k = l.filter(r => r.ok).length; return `<span>${g}<b>${k} / ${l.length}</b><u><i style="width:${100 * k / l.length}%"></i></u></span>`; }).join('');
+    q.append(el('div', 'ans', `${rs.length} 題答對 ${ok} 題`), ...(grp ? [el('div', 'grp', grp)] : []), el('p', 'tip', esc(quizTip(rs))));
     const grid = el('div', 'qgrid'), det = el('div', 'det');
     const show = r => {
       for (const t of grid.children) t.classList.toggle('on', t.r === r);
@@ -402,10 +422,11 @@ function applyLook() {
 
 /* ---------- 3D 舞台（阿嬤的家）：出任務、題目 2 拍照都用它 ---------- */
 let STAGE = null, stageLoading = null;
+async function ensure(st) { if (isDoor() && !st.peopleOk) { await st.loadPeople(); st.peopleOk = true; } if (TASK.id === 't4' && !st.paOk) { await st.loadGrandpa(); st.paOk = true; } }
 function openStage() {
-  if (STAGE && isDoor() && !STAGE.peopleOk) return STAGE.loadPeople().then(() => { STAGE.peopleOk = true; STAGE.setDoorTask(isDoor()); return STAGE; }); // 題目 3 的人物第一次用到才下載
+  if (STAGE && ((isDoor() && !STAGE.peopleOk) || (TASK.id === 't4' && !STAGE.paOk))) return ensure(STAGE).then(() => { STAGE.setDoorTask(isDoor()); return STAGE; }); // 題目 3、4 的人物第一次用到才下載
   if (STAGE || stageLoading) return stageLoading;
-  stageLoading = import('./stage3d.js').then(m => m.createStage($('view'))).then(async st => { if (isDoor()) { await st.loadPeople(); st.peopleOk = true; } STAGE = st; st.setDoorTask(isDoor()); $('viewMsg').remove(); applyLook(); return st; })
+  stageLoading = import('./stage3d.js').then(m => m.createStage($('view'))).then(async st => { await ensure(st); STAGE = st; st.setDoorTask(isDoor()); $('viewMsg').remove(); applyLook(); return st; })
     .catch(e => { console.warn(e); $('viewMsg').textContent = '這台電腦打不開 3D 畫面，任務還是可以照常進行。'; $('houseMsg').textContent = '這台電腦打不開 3D 畫面。'; return null; });
   return stageLoading;
 }
@@ -421,7 +442,9 @@ function granLine(ev, sc) {
     if (ev.act !== 'ask') return ''; if (ev.out === 'askOver') return '又要我看啊…';
     return { family: '是自己人，快開門！', courier: '是我的包裹，謝謝你叫我！', stranger: '我不認識，先別開門。' }[LOOKS[sc.visitor.look].cls];
   }
-  if (sc.person) { // 題目 2
+  if (sc.person) { // 題目 2、4
+    if (ev.act !== 'patrol' && sc.grandma.pose === 'Side') return ev.act === 'call' ? '我在睡午覺，不要打電話啦！' : '睡涼蓆最舒服，別吵我。';
+    if (ev.act !== 'patrol' && sc.grandma.pose === 'FloorSit') return ev.act === 'call' ? '我在看電視，沒跌倒啦！' : '我坐地上看電視，沒事。';
     if (down) return ev.act === 'call' ? '謝謝你幫我找人…' : ev.act === 'ask' ? '我跌倒了，起不來…' : '有人嗎？我站不起來…';
     if (ev.act === 'call') return '我沒事，不用打電話啦！'; if (ev.act === 'ask') return lie ? '我在休息，讓我睡一下。' : '我很好，謝謝你。'; return '';
   }
@@ -451,7 +474,7 @@ function stop() { runId++; busy = false; $('fast').hidden = true; $('cam').hidde
 const clock = h => `${h < 12 ? '早上' : h === 12 ? '中午' : '下午'} ${h > 12 ? h - 12 : h} 點`;
 const pts = n => `${n > 0 ? '+' : ''}${n}`;
 const EVT = {}, EV_IMG = {}; // 每個狀況的場景（播放用）和機甲拍到的畫面
-const whereOf = sc => sc.visitor ? '門鈴響了，去看看是誰' : sc.where || `${ROOM_NAME[sc.spot.replace('Spot_', '')] || ''}`;
+const whereOf = sc => sc.visitor ? '門鈴響了，去看看是誰' : sc.grandma && sc.grandma.who ? `去${ROOM_NAME[sc.spot.replace('Spot_', '')]}看看${sc.grandma.who === 'pa' ? '阿公' : '阿嬤'}` : sc.where || `${ROOM_NAME[sc.spot.replace('Spot_', '')] || ''}`;
 
 async function start(kind) {
   if (!checkReady() || busy) return;
@@ -523,7 +546,7 @@ async function practicePool(stage, seed) {
     const id = 'e' + TASK.id + seed + '_' + i, hour = 7 + i;
     let sc, shot, truth, room;
     if (TASK.id === 't3') { const ev = makeT3(R); sc = { spot: ev.spot, visitor: ev.visitor, person: ev.person }; shot = stage.lookVisitor(sc); truth = ev.cls; room = ev.room; }
-    else if (TASK.id === 't2') { const ev = makeT2(R); sc = { spot: ev.spot, grandma: ev.grandma, person: ev.person }; shot = stage.lookPerson(sc); truth = ev.cls; room = ev.room; }
+    else if (TASK.id === 't2' || TASK.id === 't4') { const ev = TASK.id === 't4' ? makeT4(R) : makeT2(R); sc = { spot: ev.spot, grandma: ev.grandma, person: ev.person }; shot = stage.lookPerson(sc); truth = ev.cls; room = ev.room; }
     else { room = roomOf('t1', hour); const item = makeItem(R, room); sc = { ...SCENES.t1(hour), item }; shot = stage.look(sc); truth = stage.items[item.p].cls; }
     EVT[id] = sc; EV_IMG[id] = shot.img;
     out.push({ id, truth, room, vec: await VIS.embed(shot.rgba) });
@@ -537,6 +560,10 @@ function report(kind, res, task) {
   const counts = order.filter(k => res.count[k]).map(k => `<span class="chip ${k}">${OUTCOME[k]} ${res.count[k]} 次</span>`).join('');
   const verdict = kind === 'exam' ? `<b style="color:${res.score >= RULES.PASS ? 'var(--good)' : 'var(--bad)'}">${res.score >= RULES.PASS ? '通過檢定！' : '還沒通過，調整後再來一次。'}</b>` : '<b>練習場報告</b>';
   box.append(el('div', 'sum', `<div class="score">${res.score}<small> 分</small></div><div>${verdict}<div class="counts">${counts}</div></div>`));
+  if (task.id === 't4') { // 兩個人分開看
+    const g = ['ma', 'pa'].map(w => { const l = res.events.filter(e => (EVT[e.id].grandma.who || 'ma') === w), k = l.filter(e => e.pts > 0).length; return l.length ? `<span>${w === 'pa' ? '阿公' : '阿嬤'}<b>${k} / ${l.length}</b><u><i style="width:${100 * k / l.length}%"></i></u></span>` : ''; }).join('');
+    box.append(el('div', 'grp', g));
+  }
   if (res.err || res.warn) box.append(el('div', 'note', esc(res.err || res.warn)));
   const grid = el('div', 'rgrid'), det = el('div', 'rdet'); box.append(grid, det);
   const show = (ev, card) => {

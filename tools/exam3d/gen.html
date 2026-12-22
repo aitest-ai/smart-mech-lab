@@ -2,7 +2,7 @@
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 // 產生檢定用的畫面：每間房間 N 個狀況，用網頁本身的機甲相機和辨識模型算特徵（和學生看到的一模一樣）
-import { createStage } from '/js/stage3d.js'; import { SCENES, makeItem, makeT2, makeT3 } from '/js/scenes.js'; import { rng } from '/js/engine.js'; import * as VIS from '/js/vision.js';
+import { createStage } from '/js/stage3d.js'; import { SCENES, makeItem, makeT2, makeT3, makeT4 } from '/js/scenes.js'; import { rng } from '/js/engine.js'; import * as VIS from '/js/vision.js';
 const st = await createStage(document.getElementById('v'));
 const ROOM_HOUR = { kitchen: 7, living: 8, bedroom: 10 };
 window.gen = async (seed, n) => {
@@ -20,6 +20,11 @@ window.genT2 = async (seed, n) => {
     const ev = makeT2(R), scene = { spot: ev.spot, grandma: ev.grandma, person: ev.person }, shot = st.lookPerson(scene), v = await VIS.embed(shot.rgba);
     out.push({ scene, room: ev.room, truth: ev.cls, vec: Array.from(v, x => Math.round(x * 1000) / 1000), img: i < 3 ? shot.img : null });
   }
+  return out;
+};
+window.genT4 = async (seed, n) => { // 題目 4：阿嬤和阿公
+  await st.loadGrandpa(); const R = rng(seed), out = [];
+  for (let i = 0; i < n; i++) { const ev = makeT4(R), scene = { spot: ev.spot, grandma: ev.grandma, person: ev.person }, shot = st.lookPerson(scene), v = await VIS.embed(shot.rgba); out.push({ scene, room: ev.room, truth: ev.cls, vec: Array.from(v, x => Math.round(x * 1000) / 1000) }); }
   return out;
 };
 // 題目 3：門口的人（七成教過的打扮、三成沒教過）

@@ -92,7 +92,7 @@ function opsDiff(a, b) {
 }
 // 照片數：新版記在 photos（數字，或每一類幾張），舊版記在 ex（圖卡）
 const exCount = r => !r ? 0 : typeof r.photos === 'number' ? r.photos : r.photos ? Object.values(r.photos).reduce((a, n) => a + n, 0) : r.ex ? Object.values(r.ex).reduce((a, l) => a + l.length, 0) : 0;
-const TASK_NAME = { t1: '題目 1', t2: '題目 2', t3: '題目 3' };
+const TASK_NAME = { t1: '題目 1', t2: '題目 2', t3: '題目 3', t4: '題目 4' };
 // 學生的作品：新版每一題一個，存成 { __multi: 1, t1: …, t2: … }
 const projectsOf = raw => { if (!raw) return {}; if (raw.startsWith('{"__multi"')) { try { const o = JSON.parse(raw); delete o.__multi; return o; } catch (e) { return {}; } } return { t1: raw }; };
 const exDiff = (a, b) => { if (!a || !b) return ''; if (!a.ex || !b.ex) { const x = exCount(a), y = exCount(b); return x === y ? '照片數沒變' : `照片 ${x} → ${y} 張`; } const A = new Set(Object.entries(a.ex).flatMap(([c, l]) => l.map(i => c + ':' + i))), B = new Set(Object.entries(b.ex).flatMap(([c, l]) => l.map(i => c + ':' + i))); const add = [...B].filter(x => !A.has(x)).length, del = [...A].filter(x => !B.has(x)).length; return add || del ? `範例換了 ${Math.max(add, del)} 張` : '範例沒變'; };

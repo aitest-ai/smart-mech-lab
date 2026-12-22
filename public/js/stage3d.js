@@ -105,12 +105,41 @@ export async function createStage(container) {
   }
 
   // 阿嬤
-  const gran = granG.scene; gran.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
-  scene.add(gran);
-  const mixer = new THREE.AnimationMixer(gran), clips = Object.fromEntries(granG.animations.map(c => [c.name, c]));
-  let granAction = null;
-  // 阿嬤會轉頭看機甲、點頭或搖頭。拍辨識照片前一定先還原，照片才不會變
-  const gHead = gran.getObjectByName('head'), hd = { yaw: 0, nod: 0, base: null, done: null };
+  // 家裡的長輩：阿嬤（ma）一開始就載入，阿公（pa）題目 4 才下載。gran、mixer、gHead… 永遠指向目前在場的那一位
+  const elders = {};
+  function makeElder(G, k) {
+    const root = G.scene, faces = []; if (k === 'pa') root.scale.setScalar(0.94); // 阿公比較高，縮一點才坐得進同一張沙發
+    root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length) faces.push(o); } });
+    root.visible = false; scene.add(root);
+    const skin = []; root.traverse(o => { if (o.isMesh && /AgedSkin/.test(o.material.name)) skin.push(o.material); });
+    let shoe = null; root.traverse(o => { if (o.isMesh && /shoes/.test(o.material.name)) shoe = o; }); // 在涼蓆、坐墊上要脫鞋：換成襪子
+    return (elders[k] = { shoe, shoe0: shoe && shoe.material, sock: new THREE.MeshStandardMaterial({ color: '#8d949c', roughness: 0.95 }), root, faces, skin, mixer: new THREE.AnimationMixer(root), clips: Object.fromEntries(G.animations.map(c => [c.name, c])), head: root.getObjectByName('head'), action: null, mood: {} });
+  }
+  makeElder(granG, 'ma'); let elder = elders.ma, gran = elder.root, mixer = elder.mixer, clips = elder.clips, gHead = elder.head, granAction = null, paLoad = null;
+  const hd = { yaw: 0, nod: 0, base: null, done: null };
+  const loadGrandpa = () => paLoad || (paLoad = load(M + 'grandpa.glb').then(g => { makeElder(g, 'pa'); buildHabits(); }).catch(e => { paLoad = null; throw e; }));
+  function setElder(k) {
+    const E = elders[k] || elders.ma; if (E === elder) return;
+    headRestore(); elder.action = granAction; elder.root.visible = false; elder = E; gran = E.root; mixer = E.mixer; clips = E.clips; gHead = E.head; granAction = E.action;
+  }
+  const habit = {}; // Side：涼蓆＋枕頭；BedSit（在地上）：坐墊＋靠枕
+  function buildHabits() {
+    const mt = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), rb = (w, h, d, m) => { // h 大一點的做成軟軟的枕頭形
+      const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1, 18, 8, 18), m), p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { let x = p.getX(i) * 2, y = p.getY(i) * 2, z = p.getZ(i) * 2; if (h > 0.04) { const n = (Math.abs(x) ** 7 + Math.abs(y) ** 7 + Math.abs(z) ** 7) ** (1 / 7); x /= n; y /= n; z /= n; y *= 1 - 0.55 * Math.max(Math.abs(x), Math.abs(z)) ** 5; } p.setXYZ(i, x * w / 2, y * h / 2, z * d / 2); }
+      o.geometry.computeVertexNormals(); o.castShadow = o.receiveShadow = true; return o; };
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'); c.fillStyle = '#c9c08a'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 64; i++) { c.fillStyle = i % 2 ? 'rgba(120,112,60,.28)' : 'rgba(255,250,210,.18)'; c.fillRect(0, i * 4, 256, 2); } c.fillStyle = '#5d7a4e'; c.fillRect(0, 0, 16, 256); c.fillRect(240, 0, 16, 256);
+    const mtx = new THREE.CanvasTexture(cv); mtx.colorSpace = THREE.SRGBColorSpace;
+    const g1 = new THREE.Group(), mat1 = rb(2.05, 0.012, 1.0, new THREE.MeshStandardMaterial({ map: mtx, roughness: 0.95 })), pil = rb(0.34, 0.13, 0.5, mt('#e8e4d8')); mat1.position.set(0, 0.006, 0.05); pil.position.set(0.72, 0.075, 0.0); g1.add(mat1, pil);
+    const g2 = new THREE.Group(), cu = rb(0.64, 0.12, 0.64, mt('#a8483c')), bk = rb(0.54, 0.16, 0.42, mt('#3f5f8a')); cu.position.set(0, 0.03, 0.0); bk.rotation.x = 1.25; bk.position.set(0, 0.25, -0.27); g2.add(cu, bk);
+    habit.Side = g1; habit.FloorSit = g2; for (const k in habit) { habit[k].visible = false; scene.add(habit[k]); }
+  }
+  function showHabit(pose, a) { for (const k in habit) { habit[k].visible = k === pose; if (k === pose) { habit[k].position.copy(a.p); habit[k].rotation.y = a.face; } } }
+  // 表情（只給人看，拍辨識照片時一律還原成沒有表情）
+  const MOOD = { calm: { mouthSmile: 0.4, browInnerUp: 0.15 }, smile: { mouthSmile: 1, browInnerUp: 0.35 }, worry: { browInnerUp: 1, mouthFrown: 0.5 }, hurt: { browInnerUp: 1, mouthFrown: 0.8, eyeBlinkLeft: 0.45, eyeBlinkRight: 0.45 }, sleep: { mouthSmile: 0.25, eyeBlinkLeft: 1, eyeBlinkRight: 1 } };
+  let blinkT = 0;
+  function showMood(on) { for (const m of elder.faces) for (const k in m.morphTargetDictionary) { let v = on ? elder.mood[k] || 0 : 0; if (on && /Blink/.test(k)) v = Math.max(v, blinkT); m.morphTargetInfluences[m.morphTargetDictionary[k]] = v; } }
+  function mood(name, ms = 350) { const to = MOOD[name] || {}, E = elder, from = { ...E.mood }, ks = new Set([...Object.keys(from), ...Object.keys(to)]); if (!ms) { E.mood = { ...to }; return; } return tween(ms, t => { for (const k of ks) E.mood[k] = lerp(from[k] || 0, to[k] || 0, t); }); }
   function headRestore() { if (hd.done && gHead.quaternion.equals(hd.done)) gHead.quaternion.copy(hd.base); hd.done = null; }
   const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eu = new THREE.Euler();
   function headApply() {
@@ -120,12 +149,16 @@ export async function createStage(container) {
     gHead.quaternion.copy(qA.clone().invert().multiply(turn).multiply(qA).multiply(hd.base)); hd.done = gHead.quaternion.clone();
   }
   const headTo = (yaw, nod = 0, ms = 400) => { const a = hd.yaw, b = hd.nod; return tween(ms, t => { hd.yaw = lerp(a, yaw, ease(t)); hd.nod = lerp(b, nod, ease(t)); }); };
-  function grandma(pose = 'Sit', at = 'Seat_Sofa', extra = {}) {
-    const a = A[at] || A.Seat_Sofa; gran.visible = true; headRestore(); hd.yaw = hd.nod = 0;
-    gran.position.copy(a.p); gran.rotation.set(0, a.face + (extra.turn || 0), 0);
-    const clip = clips[pose] || clips.Idle; if (granAction && granAction.getClip() === clip) return;
+  function grandma(pose = 'Sit', at = 'Seat_Sofa', who = 'ma') {
+    setElder(who); showHabit(pose, A[at] || A.Seat_Sofa); mood(pose === 'Lie' || pose === 'Side' ? 'sleep' : /Fallen/.test(pose) ? 'hurt' : 'calm', 0);
+    const a = A[at] || A.Seat_Sofa; gran.visible = true; if (elder.shoe) elder.shoe.material = /^(Side|FloorSit|Lie)$/.test(pose) ? elder.sock : elder.shoe0; headRestore(); hd.yaw = hd.nod = 0;
+    gran.position.copy(a.p); gran.rotation.set(0, a.face, 0);
+    if (pose === 'Side') gran.position.y += 0.026; // 躺在涼蓆上（涼蓆在地毯上面）
+    if (pose === 'FloorSit') { gran.position.y += 0.05; gran.position.addScaledVector(new THREE.Vector3(Math.sin(a.face), 0, Math.cos(a.face)), 0.16); if (habit.FloorSit) habit.FloorSit.position.copy(gran.position).y -= 0.035; }
+    if (pose === 'Side' && habit.Side) habit.Side.position.y += 0.014;
+    const clip = clips[pose === 'FloorSit' ? 'BedSit' : pose] || clips.Idle; if (granAction && granAction.getClip() === clip) return;
     const next = mixer.clipAction(clip); next.reset().setLoop(THREE.LoopRepeat).play();
-    if (granAction) granAction.stop(); granAction = next;
+    mixer.stopAllAction(); next.play(); granAction = next;
   }
 
   // ---------- 鏡頭：跟著機甲所在的房間 ----------
@@ -202,7 +235,7 @@ export async function createStage(container) {
   const SERVE = {
     living: serve([-2.8, 2.24], [-2.41, 2.84], shotOf3([-0.95, 2.05, 1.35], [-2.52, 2.5, 0.74], 40)),
     kitchen: serve([0.9, 0.82], [1.06, 1.5], shotOf3([2.25, 2.35, 1.62], [1.08, 1.2, 0.8], 36)),
-    bedroom: serve([6.43, 2.33], [5.4, 2.8], shotOf3([4.75, 1.35, 1.75], [5.95, 2.6, 0.72], 44)),
+    bedroom: serve([6.42, 2.52], [5.45, 2.95], shotOf3([4.8, 1.2, 1.7], [5.95, 2.78, 0.85], 44)),
   };
   // 題目 2：阿嬤可能站在或倒在房間中央，機甲要停在旁邊，不能壓到她
   const STAND = { entrance: [-4.75, 0.75], living: [-0.75, 0.75], kitchen: [1.35, 0.6], bedroom: [6.5, 0.8] };
@@ -219,9 +252,15 @@ export async function createStage(container) {
   let carry = null; // 放在托盤上的東西
   const OUT_FACE = { right: 'happy', ask: 'ask', askOver: 'tired', fuss: 'confused', miss: 'sad', harm: 'oops' };
   function granTurn() { const h = headPos(); let y = Math.atan2(R.pos.x - h.x, R.pos.z - h.z) - gran.rotation.y; y = Math.atan2(Math.sin(y), Math.cos(y)); return Math.max(-0.75, Math.min(0.75, y)); }
+  // 在床上：先坐起來，再接東西或回答
+  async function sitUp() {
+    if (!clips.BedSit) return; const next = mixer.clipAction(clips.BedSit); next.reset().setLoop(THREE.LoopRepeat); next.play(); granAction.crossFadeTo(next, 1.1, false); granAction = next;
+    const p0 = gran.position.clone(), p1 = V(5.4, 3.0, A.Bed_Top.p.y); mood('calm', 900); await tween(1150, t => gran.position.lerpVectors(p0, p1, ease(t)));
+  }
   async function doAct(ev, fast, room) {
-    const act = ev.act, awake = ev.grandma && /Sit|Idle/.test(ev.grandma.pose);
+    const act = ev.act, awake = ev.grandma && (/^(Sit|Idle)$/.test(ev.grandma.pose) || granAction.getClip().name === 'BedSit' || (ev.act !== 'patrol' && ev.act !== 'call' && ev.grandma.pose === 'Lie'));
     if (fast) return;
+    if ((act === 'remind' || act === 'ask') && ev.grandma && ev.grandma.pose === 'Lie') { cine = SERVE.bedroom.cam; await sitUp(); }
     if (act === 'remind') { // 把看到的東西放上托盤，開到阿嬤旁邊遞給她
       const I = ev.item && items[ev.item.p], S = SERVE[room]; parts.tray.visible = true;
       await Promise.all([pose(parts.armR, -1.25, 450), pose(parts.foreR, -0.35, 450), tween(450, t => { parts.armR.rotation.y = 0.35 * ease(t); })]); carry = I || null;
@@ -233,15 +272,16 @@ export async function createStage(container) {
     else { await tilt(parts.head, 0); await sleep(150); }
   }
   async function showOutcome(ev, fast, room) {
-    const out = ev.out, awake = ev.grandma && /Sit|Idle/.test(ev.grandma.pose), near = ev.act === 'remind' || ev.act === 'ask' || ev.act === 'call';
+    const out = ev.out, awake = ev.grandma && (/^(Sit|Idle)$/.test(ev.grandma.pose) || granAction.getClip().name === 'BedSit' || (ev.act !== 'patrol' && ev.act !== 'call' && ev.grandma.pose === 'Lie')), near = ev.act === 'remind' || ev.act === 'ask' || ev.act === 'call';
     setFace(OUT_FACE[out] || 'idle');
     if (fast) return;
     if (awake && near) { // 阿嬤的反應：點頭或搖頭
+      mood(out === 'right' || out === 'ask' ? 'smile' : 'worry');
       const y = hd.yaw; if (out === 'right' || out === 'ask') { await headTo(y, 0.28, 220); await headTo(y, 0.02, 220); await headTo(y, 0.2, 200); await headTo(y, 0.05, 200); }
       else { await headTo(y + 0.28, 0.05, 200); await headTo(y - 0.28, 0.05, 320); await headTo(y, 0.05, 200); }
     }
     if (!near) cine = ev.person ? pairCam(room) : closeCam(room);
-    if (ev.act === 'remind' || (ev.act === 'ask' && !ev.person)) { // 身體繼續面對阿嬤，頭最多偏一點點，不會扭過頭
+    if (ev.act === 'remind' || (ev.act === 'ask' && (!ev.person || ev.grandma.pose === 'Lie'))) { // 身體繼續面對阿嬤，頭最多偏一點點，不會扭過頭
       let y = Math.atan2(cine.p.x - R.pos.x, cine.p.z - R.pos.z) - R.yaw; y = Math.atan2(Math.sin(y), Math.cos(y)); y = Math.max(-0.45, Math.min(0.45, y));
       await tween(320, t => { parts.head.rotation.y = y * ease(t); }); await sleep(600); return;
     }
@@ -319,7 +359,7 @@ export async function createStage(container) {
     porch.userData.front.visible = false; porch.visible = !!api.doorTask; scene.add(porch);
   }
   const setDoor = t => { doorOpen = t; if (leaf) leaf.rotation.y = -1.75 * t; };
-  const outside = on => { house.visible = gran.visible = robot.visible = !on; if (porch) porch.userData.front.visible = on; frontWall.visible = !on; }; // 只看門外（門鈴鏡頭、拍照）
+  const outside = on => { if (on) showHabit(null); house.visible = gran.visible = robot.visible = !on; if (porch) porch.userData.front.visible = on; frontWall.visible = !on; }; // 只看門外（門鈴鏡頭、拍照）
   const PERSON_BG = new THREE.Color('#8f8a82');
   function shootPersonOnly(door) { // 機甲先找到人、把人框出來，只看阿嬤的姿勢（背景不會干擾）
     const keep = [house.visible, robot.visible, scene.background], vis = [], g0 = gran.visible, p0 = porch && porch.visible, v0 = visitorOn && visitorOn.root.visible;
@@ -344,7 +384,7 @@ export async function createStage(container) {
   function photoMode(shot) {
     if (!shot) { if (photoShot && photoShot.look) { outside(false); visitor(null); } if (orbit) { orbit.dispose(); orbit = null; } photoShot = null; robot.visible = true; setLight('day'); fitCamera(); return; }
     photoShot = shot; placeItem(null); setLight(shot.light || 'day');
-    if (shot.look) { visitor(shot.look); outside(true); } else { robot.visible = false; grandma(shot.pose, shot.at); }
+    if (shot.look) { visitor(shot.look); outside(true); } else { robot.visible = false; grandma(shot.pose, shot.at, shot.who); }
     const b = shot.look ? visitorBox() : granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
     if (!orbit) { orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.enablePan = false; orbit.rotateSpeed = 0.7; }
     orbit.target.copy(c); orbit.minDistance = r * 1.2; orbit.maxDistance = r * 4.2;
@@ -354,21 +394,20 @@ export async function createStage(container) {
   }
   function photoPose() { // 目前的相機位置 → 拍攝參數（方位角、仰角、距離倍數）
     const c = photoShot.c, v = camera.position.clone().sub(c), d = v.length();
-    return { ...(photoShot.look ? { p: photoShot.look } : { s: photoShot.id }), az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / photoShot.r).toFixed(3), light: photoShot.light || 'day' };
+    return { ...(photoShot.look || photoShot.p ? { p: photoShot.look || photoShot.p } : { s: photoShot.id, ...(photoShot.who ? { w: photoShot.who } : {}) }), az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / photoShot.r).toFixed(3), light: photoShot.light || 'day' };
   }
   // 時段燈光：白天、傍晚（暖色、斜射）、昏暗
   const LIGHT = { day: ['#fff6e6', 1.3, '#fff1dc', 2.2, [-3, 9, 7]], warm: ['#ffe2bd', 0.75, '#ffbf7a', 1.6, [-8, 3.5, 5]], dim: ['#c9d3e6', 0.38, '#ffd9a8', 0.55, [-3, 9, 7]] };
 // 給人看的畫面另外打燈：傍晚和昏暗時檯燈會亮、窗外天色會變
   const SHOW = { day: ['#fff8ec', 1.35, '#fff1dc', 2.2, 0.15, '#cfe9f5'], warm: ['#ffdcb8', 0.95, '#ffb468', 1.7, 1.0, '#ffb877'], dim: ['#a9b9dc', 0.75, '#c3cff0', 0.45, 2.1, '#2b3856'] };
   const lamps = [[-3.1, 2.95, 1.5, 2.2], [6.4, 2.9, 1.25, 0.9], [1.8, 1.6, 2.2, 3.6], [-5.4, 1.8, 2.2, 2.4], [-5.4, 4.9, 2.3, 2.6]].map(([x, y, h, w]) => { const L = new THREE.PointLight('#ffcf94', 0, 6, 1.6); L.position.copy(B2T(x, y, h)); L.userData.w = w; scene.add(L); return L; });
-  const skinM = []; gran.traverse(o => { if (o.isMesh && /AgedSkin/.test(o.material.name)) skinM.push(o.material); });
   const shadeM = [], skyM = []; house.traverse(o => { if (o.isMesh) { if (o.material.name === 'Lamp_Shade') shadeM.push(o.material); if (o.material.name === 'Window_Sky') skyM.push(o.material); } });
   const shadeE = shadeM.map(m => m.emissiveIntensity), sky0 = skyM.map(m => [m.color.clone(), m.emissive.clone()]);
   let lightNow = 'day';
   function beauty(on) {
     const L = LIGHT[lightNow] || LIGHT.day, B = SHOW[lightNow] || SHOW.day, U = on ? B : L;
     hemi.color.set(U[0]); hemi.intensity = U[1]; sun.color.set(U[2]); sun.intensity = U[3]; sun.position.set(...L[4]);
-    skinM.forEach(m => m.color.setScalar(on ? 1.55 : 1)); // 給人看的時候臉亮一點
+    showMood(on); elder.skin.forEach(m => m.color.setScalar(on ? 1.55 : 1)); // 給人看的時候臉亮一點
     frontWall.visible = on && house.visible;
     lamps.forEach(l => { l.intensity = on ? l.userData.w * B[4] : 0; });
     if (on) lamps[4].intensity = porch && porch.visible ? 5 + 2.5 * B[4] : 0; // 走廊的燈
@@ -400,7 +439,7 @@ export async function createStage(container) {
   function frame() {
     if (!running) return;
     const real = Math.min(0.4, clock.getDelta()), dt = Math.min(0.05, real); faceT += dt;
-    headRestore(); mixer.update(dt); gran.updateMatrixWorld(true); if (!orbit) headApply(); if (orbit) orbit.update(); else placeCamera(real);
+    blinkT = faceT % 4.3 > 4.16 ? 1 : 0; showMood(true); headRestore(); mixer.update(dt); gran.updateMatrixWorld(true); if (!orbit) headApply(); if (orbit) orbit.update(); else placeCamera(real);
     if (carry) { parts.tray.getWorldPosition(bubV); setOnSurface(carry.node, bubV.x, bubV.y + 0.012, bubV.z, R.yaw, 0); carry.node.visible = true; }
     if (faceName === 'idle') { const b = faceT % 3.7 > 3.55; if (b !== !!blink) { blink = b; drawFace(faceCanvas.getContext('2d'), 'idle', faceT, b); faceTex.needsUpdate = true; } if (!cine) parts.head.rotation.y = Math.sin(faceT * 0.7) * 0.12; }
     if (faceName === 'look' && faceT - lastFace > 0.05) { lastFace = faceT; drawFace(faceCanvas.getContext('2d'), faceName, faceT); faceTex.needsUpdate = true; }
@@ -425,7 +464,7 @@ export async function createStage(container) {
       if (ev.act === 'ask') { await turnTo(yawTo(headPos())); await tilt(parts.head, 0.2); await sleep(300); await turnTo(DOOR_SPOT.face); }
       if (open) await tween(650, t => setDoor(ease(t)));
     }
-    onAct && onAct(); setFace(OUT_FACE[ev.out] || 'idle'); if (fast) return;
+    onAct && onAct(); setFace(OUT_FACE[ev.out] || 'idle'); if (ev.act === 'ask') mood(cls === 'stranger' ? 'worry' : 'smile', fast ? 0 : 350); if (fast) return;
     await sleep(500); await turnTo(0.2, 260);
     if (ev.out === 'right') { await tween(520, t => { parts.armL.rotation.x = -2.2 * Math.sin(t * Math.PI); }); }
     else if (ev.out === 'harm' || ev.out === 'miss') { await tween(500, t => { parts.head.rotation.y = Math.sin(t * Math.PI * 4) * 0.25; }); parts.head.rotation.y = 0; }
@@ -433,7 +472,7 @@ export async function createStage(container) {
   }
 
   const api = {
-    doorTask: false, loadPeople, visitor, setDoor,
+    doorTask: false, loadGrandpa, mood, setElder, loadPeople, visitor, setDoor,
     /** 題目 3：這一題才看得到門外的走廊 */
     setDoorTask(on) { api.doorTask = on; if (porch) porch.visible = on; if (!on) { visitor(null); setDoor(0); } beauty(true); },
     /** 門鈴鏡頭看到的人（練習場、檢定） */
@@ -448,7 +487,7 @@ export async function createStage(container) {
     setLook, setFace, say, grandma, items, pov: false,
     /** 機甲在這個狀況會看到的畫面（拍照前先把物品、阿嬤擺好，機甲自己不入鏡） */
     look(ev) {
-      if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at);
+      if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at, ev.grandma.who);
       if (!placeItem(ev.item)) return null;
       headRestore(); mixer.update(0.001); aimPov(ev.item);
       const vis = robot.visible; robot.visible = false; const out = shooter(scene, povCam); robot.visible = vis;
@@ -457,7 +496,7 @@ export async function createStage(container) {
     clearItems() { placeItem(null); setLight('day'); },
     /** 機甲看人（題目 2）：ev.person = { el, k, daz, light } */
     lookPerson(ev) {
-      placeItem(null); grandma(ev.grandma.pose, ev.grandma.at); setLight(ev.person.light); aimPerson(ev.person, ev.spot);
+      placeItem(null); grandma(ev.grandma.pose, ev.grandma.at, ev.grandma.who); setLight(ev.person.light); aimPerson(ev.person, ev.spot);
       return shootPersonOnly();
     },
     /** 測試和截圖用：指定鏡頭 */
@@ -467,11 +506,12 @@ export async function createStage(container) {
     photoMode, photoPose,
     /** 用拍攝參數重拍一張（拍照模式用；shot 是拍照場景） */
     shootPerson(ps, shot) {
-      const keepCam = camera.position.clone(); grandma(shot.pose, shot.at); setLight(ps.light || shot.light || 'day'); placeItem(null);
+      if (ps.w) shot = { ...shot, who: ps.w };
+      const keepCam = camera.position.clone(); grandma(shot.pose, shot.at, shot.who); setLight(ps.light || shot.light || 'day'); placeItem(null);
       const b = granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
       aim(povCam, c, ps.az, ps.el, ps.k * r, r * 0.9);
       const out = shootPersonOnly();
-      if (photoShot) { grandma(photoShot.pose, photoShot.at); setLight(photoShot.light || 'day'); camera.position.copy(keepCam); }
+      if (photoShot) { grandma(photoShot.pose, photoShot.at, photoShot.who); setLight(photoShot.light || 'day'); camera.position.copy(keepCam); }
       return { ...out, pose: ps };
     },
     reset() { R.pos.copy(A.Robot_Home.p); R.yaw = 0.35; // 待命時面向鏡頭
@@ -481,9 +521,9 @@ export async function createStage(container) {
       if (ev.visitor) return playDoor(ev, fast, onSee, onAct);
       const room = roomOfSpot(ev.spot);
       restArms(); cine = null;
-      if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at);
+      if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at, ev.grandma.who);
       placeItem(ev.item); if (ev.person) setLight(ev.person.light);
-      if (ev.person && STAND[room]) { await driveTo({ p: V(...STAND[room], 0), face: 0 }, fast, 0.3); if (!fast) await turnTo(yawTo(granBox().getCenter(new THREE.Vector3()))); }
+      if (ev.person && STAND[room]) { const std = room === 'kitchen' && ev.grandma.pose === 'Sit' ? [2.35, 0.62] : room === 'living' && ev.grandma.pose === 'Side' ? [-0.5, 0.6] : STAND[room]; await driveTo({ p: V(...std, 0), face: 0 }, fast, 0.3); if (!fast) await turnTo(yawTo(granBox().getCenter(new THREE.Vector3()))); }
       else await driveTo(ev.spot, fast);
       setFace('look'); if (!fast) { cine = ev.person ? pairCam(room) : SEE_CAM[room] || null; await tween(500, t => { parts.head.rotation.x = 0.3 * ease(t); }); }
       onSee && onSee();

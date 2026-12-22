@@ -61,6 +61,7 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 /* 1 教機甲：攝影棚 */
 .studio{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
 @media (max-width:820px){.studio{grid-template-columns:1fr}}
+@media (min-width:821px){.studio>:first-child{position:sticky;top:10px;align-self:start}}
 #studioView{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#e9e4da;touch-action:none}
 #studioView canvas{position:absolute;inset:0;width:100%;height:100%}
 .vf{position:absolute;inset:10px;border:2px solid rgba(255,255,255,.75);border-radius:10px;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
@@ -88,6 +89,7 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 .item .ph{margin:0;min-height:0;gap:3px}.item .ph img{width:27px;height:27px;border-radius:4px}
 .qz2{border:2px solid var(--line);border-radius:14px;padding:12px;background:#fff}
 .qz2 .ans{font-weight:800;font-size:18px}.qz2 .tip{margin:2px 0 10px;font-weight:700;color:var(--teal2)}
+.grp{display:flex;gap:18px;margin:6px 0 8px;font-weight:700}.grp span{display:grid;grid-template-columns:auto auto;gap:0 8px;min-width:130px}.grp b{text-align:right}.grp u{grid-column:1/-1;height:9px;border-radius:5px;background:#eee;overflow:hidden;text-decoration:none}.grp i{display:block;height:100%;background:var(--teal)}
 .qgrid{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
 .qgrid button{position:relative;border:3px solid var(--good);border-radius:8px;padding:0;overflow:hidden;background:none;line-height:0}.qgrid button.no{border-color:var(--bad)}
 .qgrid button.on{box-shadow:0 0 0 2px var(--ink)}

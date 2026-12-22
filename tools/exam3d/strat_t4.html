@@ -1,0 +1,15 @@
+<!doctype html><body style="margin:0"><div id="v" style="width:500px;height:300px;position:relative"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// 題目 4：只教阿嬤、只補阿公的習慣、兩個人都教（給 validate_t4.mjs 用）
+import { createStage } from '/js/stage3d.js'; import { T4_ITEMS } from '/js/scenes.js'; import * as VIS from '/js/vision.js'; import { rng } from '/js/engine.js';
+const st = await createStage(document.getElementById('v')); await st.loadGrandpa();
+async function set(ids, n, seed) {
+  const R = rng(seed), out = [], L = ['day', 'warm', 'dim'];
+  for (const p of ids) for (let i = 0; i < n; i++) { const I = T4_ITEMS[p]; out.push({ cls: I.cls, vec: Array.from(await VIS.embed(st.shootPerson({ p, az: -1 + i * (2 / Math.max(1, n - 1)) + R() * 0.15, el: 0.2 + R() * 0.6, k: 1.7 + R() * 1.1, light: L[i % 3] }, I).rgba)) }); }
+  return out;
+}
+const ALL = Object.keys(T4_ITEMS), MA = ALL.filter(k => k.startsWith('ma')), KIND = { onlyMa: [MA, 6], habits: [[...MA, 'pa_FloorSit', 'pa_Side'], 6], both3: [ALL, 3], both6: [ALL, 6] };
+window.sets = async () => { const r = {}; for (const k in KIND) r[k] = [await set(...KIND[k], 11), await set(...KIND[k], 22)]; return r; };
+window.ready = true;
+</script>

@@ -333,6 +333,14 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
     aim('upperarm_l', (0.1, -0.2, -1)); rot('lowerarm_l', X, -50); print('REACH knee', round(reach('l', tgt), 3))
     fa = bdir('lowerarm_l'); aim('hand_l', (fa.x * 0.3, fa.y, -0.5)); twist_palm('l', (0.15, 0, -1))
     relax_hand('l', 0.3); relax_hand('r', 0.12)
+def pose_bed_sit():  # 在床上坐起來：上半身直起來、腿往前伸、雙手放在大腿上
+    reset(); legs_straight(0.06)
+    for s in 'lr': rot('thigh_' + s, X, -84); rot('calf_' + s, X, 8)
+    rot('spine_01', X, -6); rot('spine_03', X, 6); rot('head', X, 4)
+    for s, sx in (('l', 1), ('r', -1)):
+        th = PB['thigh_' + s]; p = th.head.lerp(th.tail, 0.62); tgt = Vector((p.x - sx * 0.01, p.y, surf_top(p.x - sx * 0.01, p.y) + 0.035))
+        aim('upperarm_' + s, (sx * 0.12, -0.1, -1)); rot('lowerarm_' + s, X, -40); print('REACH bed', s, round(reach(s, tgt), 3))
+        fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x * 0.3, fa.y, -0.4)); twist_palm(s, (sx * 0.15, 0, -1)); relax_hand(s, 0.3)
 def bake(name, poser, frames=120, breathe=1.0):
     """把姿勢做成一段會輕微呼吸的動作，最低點貼齊地面（z=0）"""
     act = bpy.data.actions.new(name); A.animation_data_create(); A.animation_data.action = act
@@ -352,7 +360,7 @@ info = {}
 acts = {}
 # 站著、走路：原本模型的動作是男性老人的外八站姿，換成自己擺的站姿（網頁目前沒有用到走路）
 for a in [a for a in bpy.data.actions if a.name in ('Idle', 'Walk')]: bpy.data.actions.remove(a)
-for nm, fn in (('Idle', pose_stand), ('Walk', pose_stand), ('Sit', pose_sit), ('Lie', pose_lie), ('Fallen', pose_fallen), ('FallenSit', pose_fallen_sit)):
+for nm, fn in (('Idle', pose_stand), ('Walk', pose_stand), ('Sit', pose_sit), ('Lie', pose_lie), ('Fallen', pose_fallen), ('FallenSit', pose_fallen_sit), ('BedSit', pose_bed_sit)):
     acts[nm] = bake(nm, fn)
 # 坐姿時臀部的高度（網頁用來對齊椅子）
 A.animation_data.action = acts['Sit']; sc.frame_set(0)
@@ -393,19 +401,32 @@ for an in ('Idle', 'Walk'):
     print('RELAX', an, n)
 # 只留需要的動作：站著、走路、坐、躺、跌倒
 for a in list(bpy.data.actions):
-    if a.name not in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'): bpy.data.actions.remove(a)
+    if a.name not in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit', 'BedSit'): bpy.data.actions.remove(a)
 ad = A.animation_data
 for t in list(ad.nla_tracks): ad.nla_tracks.remove(t)
-for nm in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'):
+for nm in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit', 'BedSit'):
     act = bpy.data.actions[nm]; t = ad.nla_tracks.new(); t.name = nm
     s = t.strips.new(nm, int(act.frame_range[0]), act); t.mute = True
 ad.action = None
 for o in bpy.data.objects: o.name = o.name.replace('oldman', 'grandma').replace('OpenSourceCloth_', 'Cloth_')
 A.name = 'Grandma_Rig'
 
+_e = bpy.data.materials.new('Elder_Eye'); _e.use_nodes = True; _t = _e.node_tree.nodes.new('ShaderNodeTexImage'); _t.image = bpy.data.images['brown_eye.png']; _b = _e.node_tree.nodes['Principled BSDF']; _b.inputs['Roughness'].default_value = 0.25
+_e.node_tree.links.new(_t.outputs['Color'], _b.inputs['Base Color']); _e.node_tree.links.new(_t.outputs['Alpha'], _b.inputs['Alpha'])
+for o in bpy.data.objects:
+    if 'high-poly' in o.name: o.data.materials.clear(); o.data.materials.append(_e)
+KEEP = ('mouthSmile', 'mouthFrown', 'browInnerUp', 'eyeBlinkLeft', 'eyeBlinkRight')
+for o in bpy.data.objects:
+    if o.type == 'MESH' and o.data.shape_keys:
+        face = any(k in o.name for k in ('TrueMPFBBody_grandma', 'eyebrow', 'eyelash')) and 'shoes' not in o.name and 'teeth' not in o.name and 'tongue' not in o.name and 'high-poly' not in o.name
+        if o.data.shape_keys.animation_data: o.data.shape_keys.animation_data_clear()
+        for k in list(o.data.shape_keys.key_blocks)[1:]:
+            k.value = 0
+            if not face or k.name not in KEEP: o.shape_key_remove(k)
+        if len(o.data.shape_keys.key_blocks) <= 1: o.shape_key_clear()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'grandma.blend'), compress=True)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'grandma.glb'), export_format='GLB', export_yup=True, export_apply=False,
-    export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_morph=False, export_image_format='JPEG', export_jpeg_quality=85)
+    export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_morph=True, export_morph_normal=False, export_try_sparse_sk=True, export_image_format='JPEG', export_jpeg_quality=85)
 info.update(height_before=round(h0 * A.scale.z, 3), height_after=round(h1 * A.scale.z, 3), actions=['Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'])
 json.dump(info, open(os.path.join(OUT, 'grandma.json'), 'w'), ensure_ascii=False, indent=1)
 print('GRANDMA', info, 'dz', dz)

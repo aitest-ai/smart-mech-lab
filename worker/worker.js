@@ -6,6 +6,7 @@ import * as T1 from './data-t1.js';
 import { EXAM3D } from './data-t1-3d.js';
 import { EXAM_T2 } from './data-t2-3d.js';
 import { EXAM_T3 } from './data-t3-3d.js';
+import { EXAM_T4 } from './data-t4-3d.js';
 const DATA = { t1: T1 };
 const now = () => Date.now();
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -128,7 +129,7 @@ async function api(req, env, url, p) {
     if (new Set(photos.map(p => p.cls)).size < 2) return fail('至少要拍兩類東西給機甲看');
     // 題目 1：每個時段從那間房間的檢定畫面裡抽一個；題目 2、3：從全部的畫面裡抽（不重複）
     const seed = 1 + Math.floor(Math.random() * 999999), R = rng(seed), used = new Set(), pool = [];
-    const ALL = { t2: EXAM_T2, t3: EXAM_T3 }[task.id];
+    const ALL = { t2: EXAM_T2, t3: EXAM_T3, t4: EXAM_T4 }[task.id];
     if (ALL) while (pool.length < RULES.EVENTS) {
       const k = Math.floor(R() * ALL.length); if (used.has(k)) continue; used.add(k);
       const x = ALL[k]; pool.push({ id: 'g' + k, truth: x.truth, vec: x.vec, room: x.room, scene: x.scene });

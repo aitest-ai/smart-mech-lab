@@ -35,6 +35,25 @@ export function t2Shot(room, pose) { // 這個房間能不能擺這個姿勢；�
 }
 export const T2_SHOTS = [];
 for (const r in T2_ROOMS) for (const p in T2_POSES) { const s = t2Shot(r, p); if (s) T2_SHOTS.push(s); }
+// ---------------- 題目 4：阿公來作客 ----------------
+const E4 = (who, pose, at, cls, name) => ({ who, pose, at, cls, name });
+export const T4_ITEMS = {
+  ma_Sit: E4('ma', 'Sit', 'Seat_Sofa', 'ok', '阿嬤坐著'), ma_Idle: E4('ma', 'Idle', 'Floor_kitchen', 'ok', '阿嬤站著'),
+  pa_Sit: E4('pa', 'Sit', 'Seat_Sofa', 'ok', '阿公坐著'), pa_Idle: E4('pa', 'Idle', 'Floor_kitchen', 'ok', '阿公站著'), pa_FloorSit: E4('pa', 'FloorSit', 'Floor_living', 'ok', '阿公坐地上看電視'),
+  ma_Lie: E4('ma', 'Lie', 'Bed_Top', 'rest', '阿嬤躺在床上'), pa_Lie: E4('pa', 'Lie', 'Bed_Top', 'rest', '阿公躺在床上'), pa_Side: E4('pa', 'Side', 'Floor_living', 'rest', '阿公睡涼蓆'),
+  ma_Fallen: E4('ma', 'Fallen', 'Floor_living', 'fall', '阿嬤倒在地上'), ma_FallenSit: E4('ma', 'FallenSit', 'Floor_kitchen', 'fall', '阿嬤跌坐'),
+  pa_Fallen: E4('pa', 'Fallen', 'Floor_living', 'fall', '阿公倒在地上'), pa_FallenSit: E4('pa', 'FallenSit', 'Floor_kitchen', 'fall', '阿公跌坐'),
+};
+// 一個狀況：一半阿嬤、一半阿公；阿公平常有一半坐在地上、休息大多睡涼蓆
+export function makeT4(R, only, who0) {
+  const f = x => +x.toFixed(3), pick = a => a[Math.floor(R() * a.length)], who = who0 || (R() < 0.5 ? 'ma' : 'pa'), c = R(), h = R(), l = R();
+  const pose = c < 0.4 ? (who === 'pa' && h < 0.55 ? 'FloorSit' : pick(['Sit', 'Idle'])) : c < 0.7 ? (who === 'pa' && h < 0.7 ? 'Side' : 'Lie') : pick(['Fallen', 'FallenSit']);
+  const id = only || who + '_' + pose, I = T4_ITEMS[id];
+  const room = I.pose === 'Sit' ? pick(['living', 'kitchen']) : I.pose === 'Lie' ? 'bedroom' : /FloorSit|Side/.test(I.pose) ? pick(['living', 'bedroom']) : pick(['living', 'kitchen', 'bedroom', 'entrance']);
+  return { cls: I.cls, key: id, room, spot: 'Spot_' + room, grandma: { who: I.who, pose: I.pose, at: I.pose === 'Sit' ? SEAT[room] : I.pose === 'Lie' ? 'Bed_Top' : 'Floor_' + room },
+    person: { el: f(0.1 + R() * 0.9), k: f(1.6 + R() * 2), daz: f((R() * 2 - 1) * 0.7), light: l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim' } };
+}
+
 // ---------------- 題目 3：誰在門口 ----------------
 // 每一種打扮：who 人物模型、pose 姿勢、on 顯示哪些配件、col 顏色。train 是學生可以拍的，其他只會出現在任務裡（沒教過的打扮）
 export const LOOKS = {

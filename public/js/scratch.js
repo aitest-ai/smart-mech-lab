@@ -4,7 +4,7 @@ export const editor = ed;
 
 const COLOR = { color1: '#2f8f8a', color2: '#267873', color3: '#1f6b67' };
 let CLS = ['阿嬤的藥', '零食', '其他東西']; // 「看到的是」選單：跟著目前的題目換
-let ACTS = ['remind', 'ask', 'patrol'], ROOMB = false; // 只顯示這一題用得到的積木
+let ACTS = ['remind', 'ask', 'patrol'], ROOMB = false, ROOMT = '阿嬤在哪裡'; // 只顯示這一題用得到的積木
 const PARTS = ['機身', '底盤', '眼睛', '徽章'];
 
 // 智慧機甲擴充積木。按綠旗時機甲不會真的出任務，所以這裡只回傳示範用的數值
@@ -22,7 +22,7 @@ class MechExtension {
         { opcode: 'say', blockType: 'command', text: '說 [TEXT]', arguments: { TEXT: { type: 'string', defaultValue: '阿嬤，該吃藥囉！' } } },
         '---',
         { opcode: 'sees', blockType: 'Boolean', text: '看到的是 [CLS] ？', arguments: { CLS: { type: 'string', menu: 'CLS', defaultValue: CLS[0] } } },
-        rep('label', '看到的東西'), rep('conf', '信心'), rep('hour', '現在幾點'), { ...rep('room', '阿嬤在哪裡'), hideFromPalette: !ROOMB }, rep('asked', '今天問過幾次'), rep('lastAct', '上一次做的動作'),
+        rep('label', '看到的東西'), rep('conf', '信心'), rep('hour', '現在幾點'), { ...rep('room', ROOMT), hideFromPalette: !ROOMB }, rep('asked', '今天問過幾次'), rep('lastAct', '上一次做的動作'),
         '---',
         { opcode: 'whenPaint', blockType: 'hat', text: '當機甲換裝', isEdgeActivated: false },
         { opcode: 'setColor', blockType: 'command', text: '把 [PART] 設成 [COLOR]', arguments: { PART: { type: 'string', menu: 'PART', defaultValue: '機身' }, COLOR: { type: 'color', defaultValue: '#2f8f8a' } } },
@@ -117,6 +117,6 @@ export const stopAll = () => ed.vm && ed.vm.stopAll();
 
 // 換題目時更新「看到的是」選單
 export function setClasses(names, acts, room) {
-  CLS = names.slice(); ACTS = acts.slice(); ROOMB = !!room;
+  CLS = names.slice(); ACTS = acts.slice(); ROOMB = !!room; ROOMT = room || '阿嬤在哪裡';
   try { ed.vm && ed.vm.extensionManager && ed.vm.extensionManager.refreshBlocks(); } catch (e) { console.warn(e); }
 }

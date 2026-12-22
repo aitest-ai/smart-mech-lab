@@ -42,6 +42,13 @@ export const TASKS = {
     actions: ['open', 'ask', 'refuse', 'patrol'],
     table: { family: { open: 'right', refuse: 'fuss', patrol: 'miss' }, courier: { ask: 'right', open: 'fuss', refuse: 'fuss', patrol: 'miss' }, stranger: { open: 'harm', refuse: 'right', patrol: 'miss' } },
   },
+  // 題目 4：和題目 2 同樣的規則，多了一位習慣不同的阿公（鋪涼蓆側睡、坐在地上看電視）。學生會帶著教阿嬤的照片進來
+  t4: {
+    id: 't4', name: '阿公來作客', studio: 'house', perItem: 6, items: 12, from: 't2',
+    classes: { ok: '平常', rest: '休息', fall: '跌倒' },
+    actions: ['call', 'ask', 'patrol'],
+    table: { ok: { call: 'fuss', patrol: 'right' }, rest: { call: 'fuss', patrol: 'right' }, fall: { call: 'right', patrol: 'harm' } },
+  },
 };
 /* ---------------- 照片辨識（攝影棚版，伺服器和瀏覽器共用） ---------------- */
 // 特徵是長度 1 的向量；找最像的 K 張照片投票，信心看最像那張有多像（SIM_LO～SIM_HI 之間換算）
