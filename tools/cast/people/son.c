@@ -16,19 +16,19 @@ F leg(V a){return limb(-a.y,a.x,a.z,TL,10);}
 F skull(V p){return ell(p,v(0,.024f,-.018f),v(.0860f,.0920f,.1010f));}
 F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=skull(a);
   d=smin(d,ell(a,v(0,-.034f,.012f),v(.0670f,.0760f,.0750f)),.045f);d=smin(d,ell(a,v(.0360f,-.0720f,.0200f),v(.0240f,.0260f,.0380f)),.034f);d=smin(d,ell(a,v(0,-.0990f,.0580f),v(.0230f,.0170f,.0200f)),.030f);
-  d=smin(d,ell(a,v(.0490f,-.0200f,.0480f),v(.0230f,.0200f,.0250f)),.034f);d=smin(d,ell(a,v(0,-.0620f,.0680f),v(.0300f,.0200f,.0165f)),.024f);
+  d=smin(d,ell(a,v(.0490f,-.0200f,.0480f),v(.0230f,.0200f,.0250f)),.034f);d=smin(d,ell(a,v(0,-.0620f,0.0650f),v(.0300f,.0200f,.0165f)),.036f);
   d=smax(d,-ell(a,v(.0330f,.0060f,.0985f),v(.0230f,.0160f,.0160f)),.020f);d=smin(d,cone(a,v(.0130f,.0270f,.0815f),v(.0500f,.0265f,.0660f),.0062f,.0055f),.018f);
   d=smin(d,cone(a,v(0,.0180f,.0830f),v(0,-.0200f,.1030f),.0070f,.0088f),.013f);d=smin(d,ell(a,v(0,-.0255f,.1055f),v(.0118f,.0098f,.0112f)),.009f);d=smin(d,ell(a,v(.0120f,-.0290f,.0960f),v(.0074f,.0072f,.0095f)),.007f);d=smax(d,-ell(a,v(.0064f,-.0360f,.1005f),v(.0038f,.0028f,.0044f)),.004f);
-  d=smin(d,ell(a,v(0,-.0660f,.0842f),v(.0200f,.0052f,.0058f)),.008f);d=smin(d,ell(a,v(.0060f,-.0545f,.0848f),v(.0170f,.0038f,.0050f)),.007f);
+  
   if(p.z>.02f){V Q[]={{.0190f,-.0230f,.0920f},{.0300f,-.0420f,.0850f},{.0340f,-.0560f,.0780f}};d+=groove(a,Q,3,.0010f,.0040f);}
-  return d;}
+  MOUTHFORM(-.0600f,0.0268f,0.0048f)return d;}
 F headS(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.300f,-.026f),v(0,1.490f,-.008f),.0540f,.0510f),.024f);d=smin(d,cone(n,v(.013f,1.335f,.018f),v(.046f,1.485f,-.010f),.0100f,.0130f),.020f);return smin(d,ell(n,v(0,1.410f,.0320f),v(.0080f,.0130f,.0090f)),.022f);}
 static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z-.004f)/K),ha=v(a.x,h.y,h.z);V el=add(S,mul(D7,UA)),wr=add(S,mul(D7,UA+FA));el.z=-.016f;wr.z=-.004f;V r=sub(a,S);float t=dot(r,D7),n=-(r.x+r.y)*.70710678f,zc=a.z-(-.014f+(t>UA?(t-UA)/FA*.010f:0)),y=p.y,ang=atan2f(p.x,p.z);
   V q=rotY(sub(a,v(.098f,0,-.012f)),.13f);
   switch(k){
   case 0:return smax(headS(p),1.300f-p.y,.004f);
   case 1:case 17:{ // 髮根底層（兩側剪短），上面的髮束由 son.py 排；17＝戴帽子時壓扁的頭髮
-    float az=atan2f(ha.x,h.z+.012f),yl=.0760f-(.0760f+.0090f)*ss(.84f,1.12f,az)-.045f*ss(1.62f,2.25f,az),fd=ss(-.002f,.034f,h.y-yl);
+    float az=atan2f(ha.x,h.z+.012f),yl=.0670f-(.0670f+.0090f)*ss(.84f,1.12f,az)-.045f*ss(1.62f,2.25f,az),fd=ss(-.002f,.034f,h.y-yl);
     float s=mn(skull(ha),headB(p))-(.0016f+(k==17?.0040f:.0052f+.0040f*ss(.02f,.07f,h.y))*fd);s=smax(s,(yl-h.y)*.8f,.0030f);s=smax(s,-ell(ha,v(.090f,-.004f,-.013f),v(.022f,.0300f,.0185f)),.004f);if(h.z>.075f&&h.y<.05f)s=mx(s,h.z-.075f);return k==17?s*K:curls(p,s*K,.0060f);}
   case 2:{float d=limb(t,n,zc,TA,11);d=smax(d,t-(UA+FA+.012f),.010f);d=smin(d,ell(a,v(el.x-.005f,el.y-.005f,el.z-.0295f),v(.0135f,.0135f,.0095f)),.012f);d=smin(d,ell(a,add(wr,v(-.0030f,.0230f,-.0175f)),v(.0068f,.0068f,.0060f)),.007f);d=smin(d,handx(a,wr,D7,&HD),.012f);return smax(d,.090f-t,.004f);}
   case 4:case 14:{float d=torso(a)-.0120f;d=smin(d,smax(ell(a,v(0,.875f,0),v(.174f,.17f,.140f)),y-.98f,.03f),.05f);d-=.0026f*sinf(ang*7+2.2f*sinf(y*10))*ss(1.04f,.90f,y)+.0024f*sinf((y+a.x*.9f)*78)*ss(.09f,.15f,a.x)*ss(1.14f,1.25f,y)+.0020f*sinf(y*62+2.4f*sinf(ang*2+.6f))*ss(1.10f,1.03f,y);

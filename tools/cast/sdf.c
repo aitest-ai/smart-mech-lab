@@ -111,3 +111,7 @@ for(int i=0;i<nx;i++)for(int j=0;j<ny;j++)for(int k=0;k<nz;k++)out[((long)i*ny+j
 void at(int c,int part,const float*p,int n,float*out){
 #pragma omp parallel for
 for(int i=0;i<n;i++){V q=v(p[i*3],p[i*3+1],p[i*3+2]);if(part>=0)out[i]=one(c,part,q);else{float d=1e3f;for(int k=0;k<12;k++)d=mn(d,one(c,k,q));out[i]=d;}}}
+
+// 嘴巴周圍的起伏：嘴唇底下微凸、人中、下唇下面的凹、嘴角的小窩。Y＝唇縫高度、W＝嘴半寬、C＝嘴角上揚
+#define SQ(x) ((x)*(x))
+#define MOUTHFORM(Y,W,C) if(a.z>.03f){d+=-.0020f*expf(-SQ(a.x/(W*.95f))-SQ((a.y-(Y))/.0095f))+.0021f*expf(-SQ(a.x/.0150f)-SQ((a.y-(Y)+.0150f)/.0046f))+.0011f*expf(-SQ(a.x/.0030f)-SQ((a.y-(Y)-.0125f)/.0055f))+.0013f*expf(-SQ((a.x-(W)-.0012f)/.0034f)-SQ((a.y-(Y)-(C))/.0050f));}

@@ -173,7 +173,7 @@ def skincol(k,v):
         C=mx(C,'#b8775c',.42*np.maximum(seg(a([.0215,1.118,.108]),a([.0365,1.090,.096]),.0028),seg(a([.0365,1.090,.096]),a([.0385,1.079,.092]),.0022)))
         for i,(dy,l) in enumerate([(.010,.014),(.001,.016),(-.008,.013)]): C=mx(C,'#bd7f63',.40*seg(a([.0735,1.150+dy*.45,.083]),a([.0735+l*.8,1.150+dy*1.5,.083-l*1.2]),.0013))   # 魚尾紋
         for i in range(3): yy=1.2010+i*.0085+.40*h[:,0]**2*(i-1)+.0008*np.sin(v[:,0]*120+i*2);C=mx(C,'#c08468',.34*np.exp(-((h[:,1]-yy)/.0016)**2)*ss(.046,.026,h[:,0])*(h[:,2]>.05))
-        h=h-np.c_[0*v[:,0],.0076*(h[:,0]/.0265)**2*(h[:,0]<.03),0*v[:,0]];lip=np.exp(-(((h[:,1]-1.0875)/.0032)**2+(h[:,0]/.0245)**4))*(h[:,1]>1.0835)+np.exp(-(((h[:,1]-1.0785)/.0046)**2+(h[:,0]/.0225)**4))*(h[:,1]<=1.0835);C=mx(C,'#c4706a',.55*lip*ss(.08,.095,h[:,2]))
+        h=h-np.c_[0*v[:,0],.0076*(h[:,0]/.0265)**2*(h[:,0]<.03),0*v[:,0]];lip=np.exp(-(((h[:,1]-1.0875)/.0032)**2+(h[:,0]/.0245)**4))*(h[:,1]>1.0835)+np.exp(-(((h[:,1]-1.0785)/.0046)**2+(h[:,0]/.0225)**4))*(h[:,1]<=1.0835);C=mx(C,'#c4706a',0*lip*ss(.08,.095,h[:,2]))
         rs=np.random.RandomState(5)
         for _ in range(7): az=rs.uniform(.5,1.2);p=[.105*np.sin(az),rs.uniform(1.09,1.19),.11*np.cos(az)];C=mx(C,'#c48a66',.30*bl(p,[rs.uniform(.002,.0042)]*3)*(v[:,0]*rs.choice([-1,1])>0))
     else:
@@ -225,7 +225,7 @@ def ray(x,y,part,z0=.32,back=False):
     p=np.c_[x,y,np.full(len(np.atleast_1d(x)),z0)].astype(float)
     for _ in range(90):p[:,2]-=np.clip(at(part,p),-.02,.02)*.8
     return p
-u=np.linspace(-1,1,27);p=ray(u*.0262,1.0828+OY+0.0076*u**2-.0008*np.cos(u*9)*np.exp(-(u/.35)**2),0);tube(p+grad(0,p)*.0002,.00125*(1.1-np.abs(u)**3*.6),'#8a4238','head','mouth')
+exec(open('lips.py').read());lips(.0272,1.0830+OY,.0056,.0044,.0062,.0028,.0036,'#b5605a',.58,skinf=lambda v:skincol(0,v),aof=lambda v,n:ao(v,n,None))
 for y in(1.055,.990,.925,.860,.795):
     p=ray(np.zeros(1),np.full(1,y),4)[0];n=grad(4,p[None])[0];a,b=np.meshgrid(np.linspace(0,np.pi,7),np.linspace(0,2*np.pi,15),indexing='ij');q=np.stack([np.sin(a)*np.cos(b),np.sin(a)*np.sin(b),np.cos(a)],-1).reshape(-1,3);Rz=Rot.align_vectors([n],[[0,0,1]])[0];v=p+Rz.apply(q*[.0058,.0058,.0026])+n*.0012;vn=Rz.apply(q);w=cloth_w(p[None]);push('trim',v,vn,np.zeros((len(v),2)),np.tile(lin(rgb('#f3e6d8')),(len(v),1)),np.repeat(w,len(v),0),fixf(v,vn,gridf(7,15)))
 # ---------- 表情（變形）：同一個公式作用在臉上所有東西 ----------

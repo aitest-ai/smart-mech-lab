@@ -6,7 +6,7 @@ SK='#f0c7a6'
 def skin(v):
     C=np.tile(rgb(SK),(len(v),1));h=hloc(v);h[:,0]=np.abs(h[:,0]);bl=lambda p,r:np.exp(-(np.linalg.norm((h-p)/r,axis=1))**2)
     C=mix(C,'#e59276',.36*bl([.046,-.022,.066],[.021,.016,.03])+.16*bl([0,-.028,.106],[.010]*3));C=mix(C,'#cf9a80',.20*bl([.032,.010,.079],[.024,.013,.03]))
-    y=h[:,1]-.0014*(h[:,0]/.018)**2;lip=np.exp(-(((y+.0568)/.0032)**2+(h[:,0]/.0168)**4))*(y>-.0617)+np.exp(-(((y+.0668)/.0046)**2+(h[:,0]/.0155)**4))*(y<=-.0617);return mix(C,'#b85450',.74*lip*ss(.055,.07,h[:,2]))
+    return C
 def armc(v): t=(np.c_[np.abs(v[:,0]),v[:,1:]]-J['hand'])@d7;C=np.tile(rgb(SK),(len(v),1));return mix(C,'#e2a083',.26*ss(.098,.165,t)+.15*np.exp(-((t-.084)/.012)**2))
 def hair():
     rs=np.random.RandomState(4);A=[];X=-.020                      # 分線在她的右邊一點
@@ -36,7 +36,7 @@ add('pants',5,.0030,9000,([-.20,.03,-.16],[.20,.93,.16]),lambda v,f:smooth(body_
 add('shoes',7,.0018,6000,([.02,-.01,-.10],[.16,.09,.16]),lambda v,f:shoe_w(v),solid('#3c2a25'),(8,6),True);add('shoes',8,.0022,1500,([.02,-.01,-.10],[.16,.03,.16]),lambda v,f:shoe_w(v),solid('#1d1715'),(),True)
 add('brow',10,.0010,1400,([-.08,1.43,.03],[.08,1.50,.12]),hw,solid('#2f2726'))
 eyes([(0,'#0b0706'),(15,'#0b0706'),(15.01,'#352019'),(24,'#573829'),(31,'#422a1f'),(31.01,'#1d1310'),(34.5,'#1d1310'),(34.51,'#fbf5ed'),(60,'#f3eadf'),(100,'#d6c9bc')],'#dfae8d',(22,-27),('#1a100e',.0016),.0012,((-.23,.23,.0034),(.21,-.23,.0016)))
-mouthline(.0195,-.0618,.0046,.0010,'#8a3b3a')
+lips(0.0226,HY-.0620*K,0.0026,0.0054,0.0075,0.0032,0.0042,'#b8524f',0.76,k=K,skinf=skin,aof=lambda v,n:ao(v,n,(0,1),.6))
 for y in(1.205,1.130,1.055,.980,.905):button(0,y,4,.0042,'#efece6')
 # === 姿勢 ===
 def ribbon(P,w,th,N_,mat,col):
@@ -58,4 +58,5 @@ def file_(p):
     h=p.j('hand_l')+p.R['hand_l'].apply(d7*.062);c=h+np.array([.006,.040,-.024]);R=Rot.from_euler('xz',[-10,-8],degrees=True)
     return [slab('folder',c,[.108,.148,.0065],R,'#c08a4a',.003),slab('folder',c+R.apply([0,.006,0]),[.103,.148,.0042],R,'#f3f1ea',.001)]
 ITEMS['Bag']=purse;ITEMS['Folder']=file_
-BASE=['Body','Hair','Shirt','Pants','Shoes','Brow','Lash','Eyes'];KINDS=dict(stand=(stand(.082,.050),[q for q in BASE if q!='Shirt']+['Sleeves','Bag']),folder=(folder(stand(.082,.050)),BASE+['Folder']))
+BASE=['Body','Hair','Shirt','Pants','Shoes','Brow','Lash','Eyes'];ITEMW=dict(Bag=lambda v:one('chest',len(v))*ss(.98,1.14,v[:,1])[:,None]+one('hips',len(v))*(1-ss(.98,1.14,v[:,1]))[:,None])
+KINDS=dict(stand=(alive(stand(.082,.050,-1),6.6,.8,look=((3.4,.9,12),)),[q for q in BASE if q!='Shirt']+['Sleeves','Bag']),folder=(alive(folder(stand(.082,.050,1)),6.2,.9,arms=0,look=((3.9,.8,-10),)),BASE+['Folder']))

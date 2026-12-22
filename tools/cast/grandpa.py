@@ -59,7 +59,7 @@ def skincol(k,v):
         C=mx(C,'#a86a4c',.38*seg([[.0200,-.0225,.0930],[.0310,-.0400,.0850],[.0370,-.0590,.0760],[.0375,-.0720,.0690]],.0026)+.30*seg([[.0062,.0260,.0900],[.0070,.0380,.0860]],.0014))
         for y1,z1 in((.017,.048),(.006,.046),(-.005,.048)): C=mx(C,'#ad7350',.36*seg([[.0560,.007+(y1-.006)*.35,.0650],[.069,y1,z1]],.0012))
         for i in range(3): yy=.0480+i*.0090-.0035*np.cos(v[:,0]*70*np.sign(v[:,0])+i);C=mx(C,'#b0764f',.36*np.exp(-((h[:,1]-yy)/.0015)**2)*ss(.050,.026,h[:,0])*(h[:,2]>.05))
-        y=h[:,1]-.0050*(h[:,0]/.026)**2;lip=np.exp(-(((y+.0525)/.0026)**2+(h[:,0]/.0235)**4))*(y>-.0575)+np.exp(-(((y+.0635)/.0040)**2+(h[:,0]/.0215)**4))*(y<=-.0575);C=mx(C,'#b9705c',.50*lip*ss(.055,.07,h[:,2]))
+        y=h[:,1]-.0050*(h[:,0]/.026)**2;lip=np.exp(-(((y+.0525)/.0026)**2+(h[:,0]/.0235)**4))*(y>-.0575)+np.exp(-(((y+.0635)/.0040)**2+(h[:,0]/.0215)**4))*(y<=-.0575);C=mx(C,'#b9705c',0*lip*ss(.055,.07,h[:,2]))
         rs=np.random.RandomState(9)
         for _ in range(9): az=rs.uniform(.5,1.25);p=[.082*np.sin(az),rs.uniform(-.04,.06),.09*np.cos(az)];C=mx(C,'#ab7349',.32*bl(p,[rs.uniform(.002,.0040)]*3)*(v[:,0]*rs.choice([-1,1])>0))
         # 頭髮推薄的地方，皮膚慢慢透成灰色
@@ -110,7 +110,7 @@ def ray(x,y,part,z0=.32):
     p=np.c_[x,y,np.full(len(np.atleast_1d(x)),z0)].astype(float)
     for _ in range(90):p[:,2]-=np.clip(at(part,p),-.02,.02)*.8
     return p
-u=np.linspace(-1,1,27);p=ray(u*.0262,HY-.0575+.0050*u**2,0);tube(p+grad(0,p)*.0002,.00115*(1.1-np.abs(u)**3*.6),'#7a3f30','head','mouth')
+exec(open('lips.py').read());lips(.0275,HY-.0580,.0034,.0036,.0060,.0024,.0034,'#9f5f4e',.46,'#5e2f26',skinf=lambda v:skincol(0,v),aof=lambda v,n:ao(v,n,(0,1)))
 for y in(1.150,1.108):
     p=ray(np.zeros(1),np.full(1,y),4)[0];n=grad(4,p[None])[0];a,b=np.meshgrid(np.linspace(0,np.pi,7),np.linspace(0,2*np.pi,15),indexing='ij');q=np.stack([np.sin(a)*np.cos(b),np.sin(a)*np.sin(b),np.cos(a)],-1).reshape(-1,3);Rz=Rot.align_vectors([n],[[0,0,1]])[0];v=p+Rz.apply(q*[.0056,.0056,.0024])+n*.0012;vn=Rz.apply(q);w=cloth_w(p[None]);push('trim',v,vn,np.zeros((len(v),2)),np.tile(lin(rgb('#e9e4d6')),(len(v),1)),np.repeat(w,len(v),0),fixf(v,vn,gridf(7,15)))
 def morphs(v):

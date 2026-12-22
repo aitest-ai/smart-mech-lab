@@ -6,7 +6,7 @@ SK='#e9bd98'
 def skin(v):
     C=np.tile(rgb(SK),(len(v),1));h=hloc(v);h[:,0]=np.abs(h[:,0]);bl=lambda p,r:np.exp(-(np.linalg.norm((h-p)/r,axis=1))**2)
     C=mix(C,'#d98a6c',.32*bl([.049,-.026,.066],[.024,.020,.03])+.26*bl([0,-.030,.110],[.013]*3)+.26*bl([.087,-.004,-.015],[.02,.034,.03]));C=mix(C,'#c0906f',.24*bl([.034,.004,.080],[.026,.018,.03]))
-    y=h[:,1]-.0010*(h[:,0]/.022)**2;lip=np.exp(-(((y+.0625)/.0026)**2+(h[:,0]/.0200)**4))*(y>-.0670)+np.exp(-(((y+.0725)/.0042)**2+(h[:,0]/.0185)**4))*(y<=-.0670);C=mix(C,'#bb7565',.46*lip*ss(.055,.07,h[:,2]))
+    pass
     return mix(C,'#7d736b',.40*np.clip(1-at(1,v)/.005,0,1)*(h[:,1]>-.02))
 def armc(v): t=(np.c_[np.abs(v[:,0]),v[:,1:]]-J['hand'])@d7;C=np.tile(rgb(SK),(len(v),1));return mix(C,'#dc9676',.26*ss(.110,.185,t)+.20*np.exp(-((t-.094)/.013)**2))
 def shell(q):
@@ -32,7 +32,7 @@ add('pants',5,.0030,8000,([-.21,.01,-.17],[.21,.95,.18]),lambda v,f:smooth(body_
 add('shoes',7,.0020,5000,([0,-.01,-.10],[.22,.11,.21]),lambda v,f:shoe_w(v),solid('#2a2320'),(8,5),True);add('shoes',8,.0022,2000,([0,-.01,-.10],[.22,.04,.21]),lambda v,f:shoe_w(v),solid('#171412'),(),True)
 add('brow',10,.0012,1500,([-.09,1.53,.03],[.09,1.60,.13]),hw,solid('#4a443f'))
 eyes([(0,'#0b0706'),(14,'#0b0706'),(14.01,'#33211a'),(22,'#523628'),(29,'#402a1f'),(29.01,'#1e1410'),(32.5,'#1e1410'),(32.51,'#f7f0e6'),(60,'#efe5d8'),(100,'#cfc1b2')],'#d3a27f',(16,-24),('#2a1b15',.0011),-.0012)
-mouthline(.0240,-.0672,.0040,.0011,'#7f453a')
+lips(0.0262,HY-.0675*K,0.0020,0.0039,0.0063,0.0024,0.0034,'#a5685a',0.48,k=K,skinf=skin,aof=lambda v,n:ao(v,n,(0,1),.6))
 for y in(1.262,1.185,1.105,1.025,.945,.870):button(0,y,4,.0048,'#e9e7e1')
 # === 姿勢 ===
 def carton(p):
@@ -44,4 +44,4 @@ def file_(p):
     h=p.j('hand_l')+p.R['hand_l'].apply(d7*.070);c=h+np.array([.012,.045,-.030]);R=Rot.from_euler('xz',[-10,-8],degrees=True)
     return [slab('folder',c,[.112,.152,.0070],R,'#3d6a9e',.003),slab('folder',c+R.apply([0,.006,0]),[.107,.152,.0045],R,'#f3f1ea',.001)]
 ITEMS['Box']=carton;ITEMS['Folder']=file_
-BASE=['Body','Hair','Pants','Shoes','Brow','Lash','Eyes','Sleeves'];KINDS=dict(stand=(stand(.078,.050),BASE),hold=(hold(.186,-.190,.315),BASE+['Box']),folder=(folder(stand(.078,.050)),BASE+['Folder']))
+BASE=['Body','Hair','Pants','Shoes','Brow','Lash','Eyes','Sleeves'];KINDS=dict(stand=(alive(stand(.078,.050,1),7.,look=((4.2,1.0,-12),),blinks=(1.4,4.0,6.1)),BASE),hold=(alive(hold(.186,-.190,.315),6.,.8,arms=0,look=((3.2,.9,-9),)),BASE+['Box']),folder=(alive(folder(stand(.078,.050,-1)),6.6,.9,arms=0,look=((3.8,.9,11),)),BASE+['Folder']))

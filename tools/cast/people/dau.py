@@ -6,7 +6,7 @@ SK='#f6cdb0'
 def skin(v):
     C=np.tile(rgb(SK),(len(v),1));h=hloc(v);h[:,0]=np.abs(h[:,0]);bl=lambda p,r:np.exp(-(np.linalg.norm((h-p)/r,axis=1))**2)
     C=mix(C,'#f0957f',.46*bl([.047,-.024,.068],[.021,.016,.03])+.16*bl([0,-.026,.107],[.010]*3)+.22*bl([.086,-.006,-.012],[.02,.03,.03]));C=mix(C,'#d9a08a',.20*bl([.033,.012,.080],[.024,.012,.03]))
-    y=h[:,1]-.0080*(h[:,0]/.020)**2;lip=np.exp(-(((y+.0520)/.0036)**2+(h[:,0]/.0175)**4))*(y>-.0572)+np.exp(-(((y+.0628)/.0052)**2+(h[:,0]/.0162)**4))*(y<=-.0572);return mix(C,'#d2616a',.80*lip*ss(.055,.07,h[:,2]))
+    return C
 def armc(v): t=(np.c_[np.abs(v[:,0]),v[:,1:]]-J['hand'])@d7;C=np.tile(rgb(SK),(len(v),1));C=mix(C,'#eaa28c',.28*ss(.100,.168,t)+.14*np.exp(-((t-.086)/.012)**2));return C
 def shell(q,R=np.array([.0865,.0945,.1015])):
     q=np.array(q,float);q/=np.linalg.norm(q);p=np.array([0,.024,-.018])+q*R;n=q/R;return p,n/np.linalg.norm(n)
@@ -42,7 +42,7 @@ add('pants',5,.0030,8000,([-.20,.07,-.16],[.20,.95,.16]),lambda v,f:smooth(body_
 add('shoes',7,.0018,6000,([.02,-.01,-.10],[.16,.09,.16]),lambda v,f:shoe_w(v),lambda v:np.tile(rgb('#8a3f46'),(len(v),1)),(8,6),True);add('shoes',8,.0022,1500,([.02,-.01,-.10],[.16,.03,.16]),lambda v,f:shoe_w(v),lambda v:np.tile(rgb('#4a3a34'),(len(v),1)),(),True)
 add('brow',10,.0010,1400,([-.08,1.46,.03],[.08,1.53,.12]),hw,lambda v:np.tile(rgb('#5a3c2d'),(len(v),1)));add('mask',16,.0015,7000,([-.11,1.34,-.04],[.11,1.52,.14]),hw,None,(0,))
 eyes([(0,'#0d0706'),(15,'#0d0706'),(15.01,'#4a2c1a'),(24,'#7a4d2e'),(31,'#5c3821'),(31.01,'#2a1910'),(34.5,'#2a1910'),(34.51,'#fffaf3'),(60,'#f8f0e6'),(100,'#dccfc3')],'#eab39a',(31,-31),('#1d110e',.0017),.0022,((-.24,.24,.0040),(.22,-.24,.0019)))
-mouthline(.0228,-.0585,.0112,.0013,'#9b3f48')
+lips(0.0236,HY-.0585*K,0.0056,0.0059,0.0083,0.0034,0.0044,'#cc6468',0.78,k=K,skinf=skin,aof=lambda v,n:ao(v,n,(0,1),.6))
 # === 姿勢 ===
 def bagitem(p):
     """提在左手的帆布袋"""
@@ -62,5 +62,4 @@ def bagitem(p):
     return out
 ITEMS['Bag']=bagitem
 def beltitem(p): return []
-st=stand(.074,.055);wv=wave()
-BASE=['Body','Hair','Shirt','Pants','Shoes','Brow','Lash','Eyes'];KINDS=dict(wave=(wv,BASE),stand=(st,[q for q in BASE if q!='Shirt']+['Sleeves','Mask','Bag']))
+BASE=['Body','Hair','Shirt','Pants','Shoes','Brow','Lash','Eyes'];KINDS=dict(wave=(wave_clip(stand(.074,.055,-1),T=6.0,per=.56,n=3.5,amp=.85,arm=dict(up=(-.50,-.68,.54),tilt=-.06,lean=.26),tiltz=5.,blinks=(1.2,3.4,4.9)),BASE),stand=(alive(stand(.074,.055,1),6.4,look=((3.6,.8,12),)),[q for q in BASE if q!='Shirt']+['Sleeves','Mask','Bag']))

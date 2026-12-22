@@ -6,7 +6,7 @@ SK='#f0c3a0'
 def skin(v):
     C=np.tile(rgb(SK),(len(v),1));h=hloc(v);h[:,0]=np.abs(h[:,0]);bl=lambda p,r:np.exp(-(np.linalg.norm((h-p)/r,axis=1))**2)
     C=mix(C,'#e58f73',.34*bl([.050,-.022,.068],[.022,.017,.03])+.22*bl([0,-.026,.112],[.012]*3)+.28*bl([.088,-.006,-.012],[.02,.03,.03]));C=mix(C,'#cf977a',.18*bl([.034,.007,.080],[.024,.018,.03]))
-    y=h[:,1]-.0085*(h[:,0]/.024)**2;lip=np.exp(-(((y+.0545)/.0030)**2+(h[:,0]/.0205)**4))*(y>-.0600)+np.exp(-(((y+.0660)/.0045)**2+(h[:,0]/.0190)**4))*(y<=-.0600);C=mix(C,'#c77a6a',.52*lip*ss(.055,.07,h[:,2]))
+    pass
     C=mix(C,'#b9a090',.16*ss(-.040,-.060,h[:,1])*ss(-.125,-.105,h[:,1])*ss(0,.03,h[:,2]));return mix(C,'#5b4a42',.12*np.clip(1-at(1,v)/.005,0,1)*(h[:,1]>.0))
 def armc(v): t=(np.c_[np.abs(v[:,0]),v[:,1:]]-J['hand'])@d7;C=np.tile(rgb(SK),(len(v),1));return mix(C,'#e39a7e',.28*ss(.110,.185,t)+.20*np.exp(-((t-.095)/.013)**2))
 def shell(q):   # 頭髮外殼：頭頂蓬、兩側貼
@@ -38,7 +38,7 @@ add('shoes',7,.0020,6000,([0,-.01,-.10],[.21,.16,.20]),lambda v,f:shoe_w(v),shoe
 add('brow',10,.0011,1500,([-.09,1.57,.03],[.09,1.64,.13]),hw,lambda v:np.tile(rgb('#2a211d'),(len(v),1)))
 add('cap',15,.0024,7000,([-.14,1.58,-.17],[.14,1.76,.22]),hw,None,(1,));add('mask',16,.0016,7000,([-.11,1.44,-.04],[.11,1.63,.14]),hw,None,(0,))
 eyes([(0,'#0d0807'),(14,'#0d0807'),(14.01,'#3a2418'),(22,'#5e3b26'),(29,'#4a2d1d'),(29.01,'#22150f'),(32.5,'#22150f'),(32.51,'#fbf5ec'),(60,'#f4ece1'),(100,'#d5c8bb')],'#e0ac8a',(24,-29),('#241712',.0012),-.0004)
-mouthline(.0262,-.0605,.0108,.0014,'#7a3a32')
+lips(0.0268,HY-.0600*K,0.0048,0.0051,0.0072,0.0030,0.0038,'#b0695a',0.5,k=K,skinf=skin,aof=lambda v,n:ao(v,n,(0,1),.6))
 # 黑框眼鏡
 def glasses():
     for sg in(1,-1):
@@ -48,4 +48,4 @@ def glasses():
     x=np.linspace(-.0142,.0142,9);tube(np.c_[x,.0075+.0030*(1-(x/.0142)**2),.0985+.0045*(1-(x/.0142)**2)]*K+HO,.0015,'#1d1b1c','head','glass',6)
 glasses()
 # === 姿勢 ===
-BASE=['Body','Hair','Shirt','Pants','Shoes','Brow','Lash','Eyes'];KINDS=dict(wave=(wave(),BASE),stand=(stand(),[q for q in BASE if q!='Shirt']+['Sleeves','Cap','Mask','HairCap']))
+BASE=['Body','Hair','Shirt','Pants','Shoes','Brow','Lash','Eyes'];KINDS=dict(wave=(wave_clip(stand(.060,.055,1),amp=1.05,arm=dict(up=(-.64,-.58,.50),tilt=-.10),look=()),BASE),stand=(alive(stand(.060,.055,-1),6.,look=((3.2,.9,-14),)),[q for q in BASE if q!='Shirt']+['Sleeves','Cap','Mask','HairCap']))

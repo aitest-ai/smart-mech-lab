@@ -16,11 +16,11 @@ F leg(V a){return limb(-a.y,a.x,a.z,TL,10);}
 F skull(V p){return ell(p,v(0,.024f,-.018f),v(.0835f,.0905f,.0985f));}
 F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=skull(a);
   d=smin(d,ell(a,v(0,-.030f,.012f),v(.0665f,.0720f,.0735f)),.045f);d=smin(d,ell(a,v(.0300f,-.0680f,.0260f),v(.0230f,.0230f,.0320f)),.036f);d=smin(d,ell(a,v(0,-.0920f,.0580f),v(.0185f,.0155f,.0180f)),.030f);
-  d=smin(d,ell(a,v(.0460f,-.0220f,.0510f),v(.0245f,.0215f,.0240f)),.034f);d=smin(d,ell(a,v(0,-.0590f,.0670f),v(.0280f,.0190f,.0160f)),.024f);
+  d=smin(d,ell(a,v(.0460f,-.0220f,.0510f),v(.0245f,.0215f,.0240f)),.034f);d=smin(d,ell(a,v(0,-.0590f,0.0640f),v(.0280f,.0190f,.0160f)),.036f);
   d=smax(d,-ell(a,v(.0325f,.0040f,.0975f),v(.0235f,.0175f,.0155f)),.020f);d=smin(d,cone(a,v(.0140f,.0270f,.0790f),v(.0480f,.0265f,.0650f),.0045f,.0040f),.020f);
   d=smin(d,cone(a,v(0,.0140f,.0800f),v(0,-.0200f,.0975f),.0058f,.0070f),.014f);d=smin(d,ell(a,v(0,-.0245f,.1005f),v(.0094f,.0082f,.0094f)),.009f);d=smin(d,ell(a,v(.0095f,-.0275f,.0920f),v(.0060f,.0060f,.0080f)),.007f);d=smax(d,-ell(a,v(.0052f,-.0335f,.0960f),v(.0032f,.0022f,.0038f)),.004f);
-  d=smin(d,ell(a,v(0,-.0625f,.0830f),v(.0170f,.0062f,.0062f)),.007f);d=smin(d,ell(a,v(.0052f,-.0520f,.0838f),v(.0145f,.0044f,.0052f)),.006f);
-  return d;}
+  
+  MOUTHFORM(-.0585f,0.0236f,0.0056f)return d;}
 F headS(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.215f,-.024f),v(0,1.390f,-.010f),.0410f,.0400f),.024f);return smin(d,cone(n,v(.012f,1.245f,.012f),v(.038f,1.385f,-.012f),.0080f,.0110f),.020f);}
 F neckcut(V p){return smin(cone(p,v(0,1.300f,-.006f),v(0,1.42f,.010f),.0560f,.0760f),cone(v(p.x,p.y,p.z-.07f),v(0,1.195f,0),v(0,1.300f,-.02f),.0060f,.0480f),.020f);}
 static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z-.004f)/K),ha=v(a.x/K,h.y,h.z);V el=add(S,mul(D7,UA)),wr=add(S,mul(D7,UA+FA));el.z=-.015f;wr.z=-.002f;V r=sub(a,S);float t=dot(r,D7),n=-(r.x+r.y)*.70710678f,zc=a.z-(-.012f+(t>UA?(t-UA)/FA*.010f:0)),y=p.y,ang=atan2f(p.x,p.z);

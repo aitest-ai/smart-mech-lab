@@ -16,10 +16,10 @@ F leg(V a){return limb(-a.y,a.x,a.z,TL,10);}
 F skull(V p){return ell(p,v(0,.022f,-.016f),v(.0885f,.0920f,.1030f));}
 F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=skull(a);
   d=smin(d,ell(a,v(0,-.036f,.010f),v(.0760f,.0740f,.0790f)),.040f);d=smin(d,ell(a,v(.0470f,-.0720f,.0200f),v(.0260f,.0240f,.0360f)),.036f);d=smin(d,ell(a,v(.0090f,-.1010f,.0600f),v(.0230f,.0170f,.0190f)),.028f);
-  d=smin(d,ell(a,v(.0510f,-.0220f,.0510f),v(.0275f,.0250f,.0260f)),.030f);d=smin(d,ell(a,v(0,-.0610f,.0690f),v(.0340f,.0215f,.0175f)),.024f);
+  d=smin(d,ell(a,v(.0510f,-.0220f,.0510f),v(.0275f,.0250f,.0260f)),.030f);d=smin(d,ell(a,v(0,-.0610f,0.0660f),v(.0340f,.0215f,.0175f)),.036f);
   d=smax(d,-ell(a,v(.0345f,.0060f,.1010f),v(.0250f,.0175f,.0150f)),.018f);d=smin(d,cone(a,v(.0140f,.0315f,.0840f),v(.0530f,.0290f,.0660f),.0068f,.0055f),.018f);
   d=smin(d,cone(a,v(0,.0150f,.0850f),v(0,-.0210f,.1010f),.0074f,.0098f),.014f);d=smin(d,ell(a,v(0,-.0255f,.1035f),v(.0130f,.0100f,.0105f)),.010f);d=smin(d,ell(a,v(.0135f,-.0290f,.0935f),v(.0080f,.0074f,.0092f)),.008f);d=smax(d,-ell(a,v(.0070f,-.0368f,.0980f),v(.0042f,.0026f,.0045f)),.004f);
-  d+=.0016f*expf(-powf(cone(a,v(.0225f,-.0320f,.0900f),v(.0370f,-.0580f,.0760f),0,0)/.0042f,2));d=smin(d,ell(a,v(0,-.0670f,.0850f),v(.0215f,.0062f,.0060f)),.007f);d=smin(d,ell(a,v(.0050f,-.0555f,.0858f),v(.0185f,.0044f,.0052f)),.006f);return d;}
+  d+=.0016f*expf(-powf(cone(a,v(.0225f,-.0320f,.0900f),v(.0370f,-.0580f,.0760f),0,0)/.0042f,2));MOUTHFORM(-.0620f,0.0300f,0.0062f)return d;}
 F headS(V p0){V a=v(fabsf(p0.x/K),(p0.y-HY)/K,(p0.z-.004f)/K);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.290f,-.028f),v(0,1.480f,-.010f),.0620f,.0590f),.024f);d=smin(d,cone(n,v(.014f,1.330f,.022f),v(.052f,1.478f,-.010f),.0105f,.0145f),.022f);return smin(d,ell(n,v(0,1.402f,.0400f),v(.0085f,.0130f,.0090f)),.022f);}
 F neckcut(V p){return smin(cone(p,v(0,1.365f,-.006f),v(0,1.50f,.008f),.0680f,.0860f),cone(v(p.x,p.y,p.z-.09f),v(0,1.315f,0),v(0,1.395f,-.02f),.0050f,.0400f),.015f);}
 F hairb(V p,V ha,V h,float add){float az=atan2f(ha.x,h.z+.012f),yl=.0740f-(.0740f+.0060f)*ss(.86f,1.14f,az)-.044f*ss(1.62f,2.25f,az),fd=ss(-.002f,.060f,h.y-yl);

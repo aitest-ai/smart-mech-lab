@@ -16,10 +16,10 @@ F leg(V a){return limb(-a.y,a.x,a.z,TL,10);}
 F skull(V p){return ell(p,v(0,.026f,-.018f),v(.0815f,.0900f,.0980f));}
 F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=skull(a);
   d=smin(d,ell(a,v(0,-.034f,.012f),v(.0640f,.0760f,.0735f)),.045f);d=smin(d,ell(a,v(.0260f,-.0780f,.0300f),v(.0220f,.0210f,.0300f)),.036f);d=smin(d,ell(a,v(0,-.1000f,.0580f),v(.0165f,.0150f,.0175f)),.030f);
-  d=smin(d,ell(a,v(.0460f,-.0180f,.0500f),v(.0235f,.0200f,.0235f)),.034f);d=smin(d,ell(a,v(0,-.0620f,.0665f),v(.0265f,.0195f,.0155f)),.024f);
+  d=smin(d,ell(a,v(.0460f,-.0180f,.0500f),v(.0235f,.0200f,.0235f)),.034f);d=smin(d,ell(a,v(0,-.0620f,0.0635f),v(.0265f,.0195f,.0155f)),.036f);
   d=smax(d,-ell(a,v(.0315f,.0040f,.0970f),v(.0230f,.0165f,.0150f)),.020f);d=smin(d,cone(a,v(.0135f,.0275f,.0790f),v(.0470f,.0275f,.0645f),.0046f,.0040f),.020f);
   d=smin(d,cone(a,v(0,.0150f,.0800f),v(0,-.0230f,.0965f),.0055f,.0066f),.013f);d=smin(d,ell(a,v(0,-.0272f,.0990f),v(.0088f,.0080f,.0092f)),.009f);d=smin(d,ell(a,v(.0092f,-.0302f,.0905f),v(.0058f,.0058f,.0078f)),.007f);d=smax(d,-ell(a,v(.0050f,-.0362f,.0945f),v(.0031f,.0021f,.0037f)),.004f);
-  d+=.0011f*expf(-powf(cone(a,v(.0180f,-.0330f,.0870f),v(.0290f,-.0560f,.0750f),0,0)/.0040f,2));d=smin(d,ell(a,v(0,-.0668f,.0820f),v(.0160f,.0056f,.0058f)),.007f);return smin(d,ell(a,v(.0050f,-.0568f,.0828f),v(.0138f,.0040f,.0050f)),.006f);}
+  d+=.0011f*expf(-powf(cone(a,v(.0180f,-.0330f,.0870f),v(.0290f,-.0560f,.0750f),0,0)/.0040f,2));MOUTHFORM(-.0620f,0.0226f,0.0026f)return d;}
 F headS(V p0){V a=v(fabsf(p0.x/K),(p0.y-HY)/K,(p0.z-.004f)/K);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.190f,-.026f),v(0,1.360f,-.012f),.0430f,.0415f),.024f);return smin(d,cone(n,v(.012f,1.220f,.010f),v(.039f,1.355f,-.013f),.0085f,.0112f),.020f);}
 F neckcut(V p){return cone(p,v(0,1.262f,.000f),v(0,1.40f,.030f),.0540f,.0850f);}
 static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z-.004f)/K),ha=v(a.x/K,h.y,h.z);V el=add(S,mul(D7,UA)),wr=add(S,mul(D7,UA+FA));el.z=-.017f;wr.z=-.003f;V r=sub(a,S);float t=dot(r,D7),n=-(r.x+r.y)*.70710678f,zc=a.z-(-.014f+(t>UA?(t-UA)/FA*.011f:0)),y=p.y,ang=atan2f(p.x,p.z);

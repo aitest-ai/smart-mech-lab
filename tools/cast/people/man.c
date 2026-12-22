@@ -16,11 +16,11 @@ F leg(V a){return limb(-a.y,a.x,a.z,TL,10);}
 F skull(V p){return ell(p,v(0,.026f,-.018f),v(.0845f,.0940f,.1010f));}
 F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=skull(a);
   d=smin(d,ell(a,v(0,-.040f,.012f),v(.0725f,.0800f,.0770f)),.042f);d=smin(d,ell(a,v(.0410f,-.0820f,.0260f),v(.0265f,.0230f,.0340f)),.036f);d=smin(d,ell(a,v(0,-.1090f,.0580f),v(.0235f,.0165f,.0190f)),.030f);
-  d=smin(d,ell(a,v(.0470f,-.0300f,.0500f),v(.0265f,.0300f,.0250f)),.034f);d=smin(d,ell(a,v(0,-.0660f,.0680f),v(.0310f,.0215f,.0165f)),.024f);
+  d=smin(d,ell(a,v(.0470f,-.0300f,.0500f),v(.0265f,.0300f,.0250f)),.034f);d=smin(d,ell(a,v(0,-.0660f,0.0650f),v(.0310f,.0215f,.0165f)),.036f);
   d=smax(d,-ell(a,v(.0330f,.0050f,.0995f),v(.0245f,.0170f,.0150f)),.020f);d=smin(d,cone(a,v(.0135f,.0300f,.0820f),v(.0500f,.0290f,.0655f),.0058f,.0048f),.020f);
   d=smin(d,cone(a,v(0,.0170f,.0830f),v(0,-.0240f,.0995f),.0066f,.0086f),.014f);d=smin(d,ell(a,v(0,-.0295f,.1025f),v(.0115f,.0098f,.0105f)),.010f);d=smin(d,ell(a,v(.0118f,-.0330f,.0930f),v(.0070f,.0070f,.0090f)),.007f);d=smax(d,-ell(a,v(.0062f,-.0405f,.0970f),v(.0038f,.0024f,.0042f)),.004f);
   d+=.0024f*expf(-powf(cone(a,v(.0205f,-.0350f,.0890f),v(.0340f,-.0660f,.0750f),0,0)/.0046f,2));d+=.0010f*expf(-powf(cone(a,v(.0230f,-.0100f,.0860f),v(.0440f,-.0140f,.0760f),0,0)/.0030f,2));   // 法令紋、眼袋
-  d=smin(d,ell(a,v(0,-.0725f,.0830f),v(.0190f,.0056f,.0058f)),.007f);return smin(d,ell(a,v(.0050f,-.0620f,.0838f),v(.0165f,.0038f,.0050f)),.006f);}
+  MOUTHFORM(-.0675f,0.0262f,0.0020f)return d;}
 F headS(V p0){V a=v(fabsf(p0.x/K),(p0.y-HY)/K,(p0.z-.004f)/K);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.258f,-.030f),v(0,1.440f,-.010f),.0570f,.0560f),.026f);d=smin(d,ell(n,v(0,1.400f,.026f),v(.036f,.024f,.034f)),.030f);return smin(d,ell(n,v(0,1.366f,.0350f),v(.0080f,.0120f,.0085f)),.022f);}
 F neckcut(V p){return smin(cone(p,v(0,1.330f,-.008f),v(0,1.46f,.006f),.0640f,.0820f),cone(v(p.x,p.y,p.z-.09f),v(0,1.292f,0),v(0,1.360f,-.02f),.0040f,.0340f),.015f);}
 F shirt(V p,V a,float ang,float t,float n,float zc,int lng){float y=p.y,d=torso(a)-.0110f;d=smin(d,smax(ell(a,v(0,.862f,.006f),v(.176f,.15f,.148f)),y-.95f,.03f),.05f);d-=.0024f*sinf(ang*8+2.2f*sinf(y*9+2))*ss(1.00f,.88f,y)+.0022f*sinf((y+a.x)*80+2)*ss(.09f,.15f,a.x)*ss(1.10f,1.21f,y)-.0022f*expf(-powf((y-1.105f-.10f*a.x)/.010f,2))*ss(.02f,.07f,a.x)*ss(0,.05f,p.z);
