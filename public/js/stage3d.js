@@ -169,7 +169,7 @@ export async function createStage(container) {
   const toB = v => ({ x: v.x, y: -v.z });
   async function driveTo(anchor, fast, front) {
     const a = typeof anchor === 'string' ? A[anchor] : anchor; if (!a) return;
-    const pts = route(toB(R.pos), toB(a.p), front).map(p => B2T(p.x, p.y, 0));
+    const pts = R.pos.distanceTo(a.p) < 0.7 ? [a.p.clone()] : route(toB(R.pos), toB(a.p), front).map(p => B2T(p.x, p.y, 0));
     cam.tx = roomX[roomOfX(a.p.x)];
     if (fast) { R.pos.copy(a.p); R.yaw = a.face; applyRobot(); cam.x = cam.tx; return; }
     if (!carry) setFace('look');
@@ -190,15 +190,18 @@ export async function createStage(container) {
   const tween = (ms, f) => new Promise(done => { const t0 = performance.now(); const tick = () => { const t = Math.min(1, (performance.now() - t0) / ms); f(t); t < 1 ? requestAnimationFrame(tick) : done(); }; tick(); });
   const pose = (o, rx, ms = 400) => { const s = o.rotation.x; return tween(ms, t => { o.rotation.x = lerp(s, rx, ease(t)); }); };
   const tilt = (o, rz, ms = 300) => { const s = o.rotation.z; return tween(ms, t => { o.rotation.z = lerp(s, rz, ease(t)); }); };
+  parts.armR.rotation.order = 'YXZ'; // 端托盤時手臂往中間收，托盤才會在正前方
   function restArms() { parts.armL.rotation.set(0, 0, 0); parts.armR.rotation.set(0, 0, 0); parts.foreL.rotation.set(0, 0, 0); parts.foreR.rotation.set(0, 0, 0); parts.head.rotation.set(0, 0, 0); parts.tray.visible = false; carry = null; }
 
   // ---------- 分鏡：每個房間「看東西」「遞給阿嬤」的鏡頭和站位（公尺，Blender 座標 x, y, 高度） ----------
   const V = (x, y, h) => B2T(x, y, h), shotOf3 = (p, l, fov = 40) => ({ p: V(...p), l: V(...l), fov });
   const SEE_CAM = { living: shotOf3([-0.75, 2.62, 1.2], [-1.82, 1.15, 0.72], 44), kitchen: shotOf3([2.85, 2.6, 1.45], [1.75, 1.05, 0.86], 42), bedroom: shotOf3([5.45, 1.55, 1.4], [6.55, 2.85, 0.66]) };
+  // 遞東西：站位 at、身體正對的地方 to（阿嬤的上半身）。托盤會停在機甲正前方約 0.47 公尺，剛好在阿嬤手邊
+  const serve = (at, to, cam) => ({ at: { p: V(at[0], at[1], 0), face: Math.atan2(to[0] - at[0], -(to[1] - at[1])) }, cam });
   const SERVE = {
-    living: { at: { p: V(-2.78, 1.95, 0), face: 0 }, cam: shotOf3([-1.25, 0.75, 1.35], [-2.5, 2.35, 0.72]) },
-    kitchen: { at: { p: V(1.05, 0.72, 0), face: 0 }, cam: shotOf3([2.35, -0.45, 1.35], [1.05, 1.15, 0.78]) },
-    bedroom: { at: null, cam: shotOf3([5.15, 0.55, 1.75], [5.95, 2.75, 0.62]) },
+    living: serve([-2.8, 2.24], [-2.41, 2.84], shotOf3([-0.95, 2.05, 1.35], [-2.52, 2.5, 0.74], 40)),
+    kitchen: serve([0.9, 0.82], [1.06, 1.5], shotOf3([2.25, 2.35, 1.62], [1.08, 1.2, 0.8], 36)),
+    bedroom: serve([6.43, 2.33], [5.4, 2.8], shotOf3([4.75, 1.35, 1.75], [5.95, 2.6, 0.72], 44)),
   };
   // 題目 2：阿嬤可能站在或倒在房間中央，機甲要停在旁邊，不能壓到她
   const STAND = { entrance: [-4.75, 0.75], living: [-0.75, 0.75], kitchen: [1.35, 0.6], bedroom: [6.5, 0.8] };
@@ -220,11 +223,11 @@ export async function createStage(container) {
     if (fast) return;
     if (act === 'remind') { // 把看到的東西放上托盤，開到阿嬤旁邊遞給她
       const I = ev.item && items[ev.item.p], S = SERVE[room]; parts.tray.visible = true;
-      await Promise.all([pose(parts.armR, -1.25, 450), pose(parts.foreR, -0.35, 450)]); carry = I || null;
-      if (S) { cine = S.cam; if (S.at) await driveTo(S.at, false); await turnTo(yawTo(headPos())); }
+      await Promise.all([pose(parts.armR, -1.25, 450), pose(parts.foreR, -0.35, 450), tween(450, t => { parts.armR.rotation.y = 0.35 * ease(t); })]); carry = I || null;
+      if (S) { cine = S.cam; await driveTo(S.at, false); }
       if (awake) await headTo(granTurn(), 0.12); else await sleep(250);
     }
-    else if (act === 'ask') { cine = ev.person ? pairCam(room) : SERVE[room] ? { ...SERVE[room].cam } : cine; if (!ev.person && SERVE[room] && SERVE[room].at) await driveTo(SERVE[room].at, false); await turnTo(yawTo(headPos())); setFace('ask'); await Promise.all([tilt(parts.head, 0.22), pose(parts.armL, -0.9), pose(parts.foreL, -0.9), awake ? headTo(granTurn(), 0) : null]); await sleep(300); }
+    else if (act === 'ask') { if (!ev.person && SERVE[room]) { cine = SERVE[room].cam; await driveTo(SERVE[room].at, false); } else { cine = pairCam(room); await turnTo(yawTo(headPos())); } setFace('ask'); await Promise.all([tilt(parts.head, 0.22), pose(parts.armL, -0.9), pose(parts.foreL, -0.9), awake ? headTo(granTurn(), 0) : null]); await sleep(300); }
     else if (act === 'call') { setFace('ask'); await Promise.all([pose(parts.armR, -2.4, 400), pose(parts.foreR, -1.4, 400)]); await sleep(600); } // 手放到耳邊打電話
     else { await tilt(parts.head, 0); await sleep(150); }
   }
@@ -237,9 +240,9 @@ export async function createStage(container) {
       else { await headTo(y + 0.28, 0.05, 200); await headTo(y - 0.28, 0.05, 320); await headTo(y, 0.05, 200); }
     }
     if (!near) cine = ev.person ? pairCam(room) : closeCam(room);
-    if (ev.act === 'remind') { // 托盤還遞在阿嬤面前，只轉頭看鏡頭
-      let y = Math.atan2(cine.p.x - R.pos.x, cine.p.z - R.pos.z) - R.yaw; y = Math.atan2(Math.sin(y), Math.cos(y)); y = Math.max(-1.9, Math.min(1.9, y)) * 0.82;
-      await tween(320, t => { parts.head.rotation.y = y * ease(t); }); await sleep(500); return;
+    if (ev.act === 'remind' || (ev.act === 'ask' && !ev.person)) { // 身體繼續面對阿嬤，頭最多偏一點點，不會扭過頭
+      let y = Math.atan2(cine.p.x - R.pos.x, cine.p.z - R.pos.z) - R.yaw; y = Math.atan2(Math.sin(y), Math.cos(y)); y = Math.max(-0.45, Math.min(0.45, y));
+      await tween(320, t => { parts.head.rotation.y = y * ease(t); }); await sleep(600); return;
     }
     await turnTo(0.25, 260); // 轉向鏡頭，讓大家看到表情
     if (out === 'right') { await tween(520, t => { parts.armL.rotation.x = -2.2 * Math.sin(t * Math.PI); parts.body.rotation.z = Math.sin(t * Math.PI * 2) * 0.05; }); parts.body.rotation.z = 0; }
