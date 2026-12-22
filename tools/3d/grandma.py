@@ -178,6 +178,26 @@ def add_twist_bones():
                     if 1 - r > 1e-3: G[i].add([v.index], w * (1 - r), 'REPLACE')
                     if r > 1e-3: G[i + 1].add([v.index], w * r, 'REPLACE')
 add_twist_bones()
+# 上背原本是一整根骨頭，彎不起來：切成兩節（spine_03 下半、spine_04 上半），鎖骨和脖子接在上面那節
+def add_upper_back():
+    bpy.context.view_layer.objects.active = A
+    with bpy.context.temp_override(object=A, active_object=A, selected_objects=[A]):
+        bpy.ops.object.mode_set(mode='EDIT'); E = A.data.edit_bones; b = E['spine_03']; h = b.head.copy(); t = E['neck_01'].head.copy()
+        e = E.new('spine_04'); e.head = h.lerp(t, 0.45); e.tail = t; e.roll = b.roll; e.parent = b; e.use_connect = False
+        for c in list(b.children):
+            if c.name != 'spine_04': c.use_connect = False; c.parent = e
+        bpy.ops.object.mode_set(mode='OBJECT')
+    z0, z1 = h.z + (t.z - h.z) * 0.2, h.z + (t.z - h.z) * 0.72
+    for o in (BODY, shirt):
+        g = o.vertex_groups.get('spine_03'); T = A.matrix_world.inverted() @ o.matrix_world; n = o.vertex_groups.new(name='spine_04')
+        for v in o.data.vertices:
+            w = next((x.weight for x in v.groups if x.group == g.index), 0)
+            if w <= 0: continue
+            f = max(0, min(1, ((T @ v.co).z - z0) / (z1 - z0))); f = f * f * (3 - 2 * f)
+            if f < 1: g.add([v.index], w * (1 - f), 'REPLACE')
+            else: g.remove([v.index])
+            if f > 0: n.add([v.index], w * f, 'REPLACE')
+add_upper_back()
 A.data.pose_position = 'POSE'
 bpy.context.view_layer.objects.active = A
 PB = A.pose.bones
@@ -200,8 +220,17 @@ def lowest():
     return z
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 # 符號：四肢朝下的骨頭繞 X 轉負角度＝往前抬；脊椎繞 X 轉正角度＝往前彎
-def stoop(k=1.0):  # 長者的姿勢：微駝背、頭往前
-    rot('spine_02', X, 5 * k); rot('spine_03', X, 5 * k); rot('neck_01', X, 5 * k); rot('head', X, -6 * k)
+DROP = 9
+def tilt(deg):
+    """骨盆往後坐正（腰才不會往前凹、屁股往後翹）；要在擺腿之前做"""
+    global PITCH
+    PITCH = -deg; rot('pelvis', X, -deg)
+def back(curl=1.0, look=4, fwd=14, drop=None):
+    """長者的背：從腰到上背慢慢圓起來；肩膀放鬆往下、往前；頭抬回來看前方（look＝低頭幾度）"""
+    s = PITCH
+    for b, d in (('spine_01', 2), ('spine_02', 4), ('spine_03', 8), ('spine_04', 11)): rot(b, X, d * curl); s += d * curl
+    rot('neck_01', X, -s * 0.35); s *= 0.65; rot('head', X, look - s)
+    for q, sx in (('l', 1), ('r', -1)): rot('clavicle_' + q, Y, sx * (DROP if drop is None else drop)); rot('clavicle_' + q, Z, -sx * fwd)
 FINGERS = ('index', 'middle', 'ring', 'pinky')
 def bdir(name):
     pb = PB[name]; return (pb.tail - pb.head).normalized()
@@ -333,22 +362,21 @@ def free_arm(s, ok=0.004, lim=30):
     while pen(s, b) > ok and t < lim: rot('upperarm_' + s, (0, 1, 0), sg * 1.5); t += 1.5
     print('FREE', s, 'pen', round(pen(s, b), 4), 'deg', t)
 def pose_stand():  # 站著：兩腳併攏、手臂自然垂下、身體微微前傾
-    reset(); legs_straight(0.045); stoop(0.35)
+    reset(); tilt(13); legs_straight(0.045); back(0.8)
     for s, sx in (('l', 1), ('r', -1)):
         aim('upperarm_' + s, (sx * 0.12, 0.04, -1)); aim('lowerarm_' + s, (sx * 0.02, -0.16, -1))
         fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x - sx * 0.05, fa.y, fa.z))
         twist_palm(s, (-sx, 0.2, 0)); relax_hand(s, 0.35)
     for s in 'lr': free_arm(s)
-    rot('head', X, 4)
 def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳底平放在地上，雙手放鬆擱在大腿上
     reset(); bpy.context.view_layer.update()
     global REST_ANKLE, REST_FOOT
     REST_ANKLE = max((A.matrix_world @ PB['foot_' + s].head).z for s in 'lr')  # 站著時腳踝的高度＝腳底踩地
     REST_FOOT = {s: bdir('foot_' + s) for s in 'lr'}
-    legs_straight()
+    tilt(18); legs_straight()
     hl, hr = PB['thigh_l'].head, PB['thigh_r'].head
     rot('pelvis', Z, -math.degrees(math.atan2(hl.y - hr.y, hl.x - hr.x)))  # 原本的模型骨盆有點斜，先擺正
-    stoop(0.6)
+    back(1.0)
     def legs(tilt, fwd):
         for s, sx in (('l', 1), ('r', -1)):
             aim('thigh_' + s, (sx * 0.03, -1, -tilt))  # 膝蓋不要張太開
@@ -357,7 +385,7 @@ def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳�
     legs(0.06, 6)  # 大腿微微往膝蓋低一點、小腿稍微往前；之後 bake 會把整個人往下放到腳底貼地
     rest_hands(0.55)
 def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手臂貼著身體、手放在肚子旁邊
-    reset(); legs_straight(0.06)
+    reset(); tilt(0); legs_straight(0.06); back(0.15, 0, 3)
     for s, sx in (('l', 1), ('r', -1)):
         aim('upperarm_' + s, (sx * 0.2, 0.06, -1)); aim('lowerarm_' + s, (sx * 0.14, 0.02, -1))
         fa = bdir('lowerarm_' + s); aim('hand_' + s, fa)
@@ -371,7 +399,7 @@ def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手臂貼著身�
     b = cloth()
     for s, sx in (('l', 1), ('r', -1)):
         level('upperarm_' + s, 'hand_', s, (1, 0, 0), bed); t = 0
-        while pen(s, b) > 0.004 and t < 24:  # 平躺時往外張開
+        while pen(s, b) > 0.004 and t < 40:  # 平躺時往外張開
             x0 = sx * PB['hand_' + s].head.x; rot('upperarm_' + s, (0, 0, 1), 2); t += 2
             if sx * PB['hand_' + s].head.x < x0: rot('upperarm_' + s, (0, 0, 1), -4)
         level('upperarm_' + s, 'hand_', s, (1, 0, 0), bed); print('LIE', s, 'deg', t)
@@ -400,10 +428,9 @@ def level(bone, part, side, axis, ref, lim=45, r=0.13):
         else: st /= 2
     print('LEVEL', bone, round(e, 3), 'deg', round(tot, 1)); return e
 def pose_fallen():  # 跌倒在地上：側躺、膝蓋彎、一隻手往前伸（先擺四肢，最後整個人倒向側邊）
-    reset(); legs_straight()
+    reset(); tilt(6); legs_straight(); back(0.9, 6)
     rot('thigh_l', X, -45); rot('calf_l', X, 70); rot('thigh_r', X, -20); rot('calf_r', X, 35)
     rot('upperarm_r', X, -80); rot('lowerarm_r', X, -15); rot('upperarm_l', X, -40); rot('lowerarm_l', X, -70)
-    rot('spine_03', X, 10); rot('head', X, -10)
     p = PB['pelvis'].matrix.to_translation(); rot('pelvis', Y, 93, about=p)
     trunk = lambda: low_all(lambda q, c=A.matrix_world @ PB['pelvis'].head: abs(q.x - c.x) < 0.16 and abs(q.y - c.y) < 0.2)  # 身體著地的高度，手腳都對齊它
     level('thigh_r', 'foot_', 'r', (0, 1, 0), trunk()); level('neck_01', 'head', '', (0, 1, 0), trunk() + 0.02, 24, 0.2)
@@ -415,10 +442,10 @@ def region_low(pred):
     pts = [W @ v.co for v in m.vertices]; e.to_mesh_clear()
     sel = [p.z for p in pts if pred(p)]; return min(sel) if sel else 9
 def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手撐地、一手扶膝蓋
-    reset(); legs_straight(0.08)
+    reset(); tilt(18); legs_straight(0.08)
     for s, sx in (('l', 1), ('r', -1)):
         rot('thigh_' + s, X, -80); rot('calf_' + s, X, 14 if s == 'l' else 38); rot('thigh_' + s, Y, sx * 4)
-    rot('spine_01', X, -10); rot('spine_03', X, 8); rot('head', X, 6)
+    back(0.9, 8)
     # 右手往後側方撐地、手臂打直；左手放在左膝上
     aim('upperarm_r', (-0.32, 0.42, -0.85)); aim('lowerarm_r', (-0.36, 0.48, -0.8))
     aim('hand_r', (-0.45, 0.85, -0.1)); twist_palm('r', (0, 0, -1))
@@ -435,9 +462,9 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
     rest_hands(0.7, 'l')
     relax_hand('r', 0.12)
 def pose_bed_sit(drop=0.0):  # 在床上坐起來：上半身直起來、腿往前伸、雙手放在大腿上
-    reset(); legs_straight(0.06)
+    reset(); tilt(18); legs_straight(0.06)
     for s in 'lr': rot('thigh_' + s, X, -84); rot('calf_' + s, X, 8)
-    rot('spine_01', X, -6); rot('spine_03', X, 6); rot('head', X, 4)
+    back(0.9)
     c = A.matrix_world @ PB['pelvis'].head; seat = low_all(lambda q: abs(q.x) < 0.2 and q.y > c.y - 0.12)  # 屁股貼著床，腳跟對齊（坐在墊子上時腳跟低 drop）
     for s in 'lr': level('thigh_' + s, 'foot_', s, X, seat - drop)
     rest_hands(0.55)

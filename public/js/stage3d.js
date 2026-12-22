@@ -130,7 +130,7 @@ export async function createStage(container) {
       o.geometry.computeVertexNormals(); o.castShadow = o.receiveShadow = true; return o; };
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'); c.fillStyle = '#c9c08a'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 64; i++) { c.fillStyle = i % 2 ? 'rgba(120,112,60,.28)' : 'rgba(255,250,210,.18)'; c.fillRect(0, i * 4, 256, 2); } c.fillStyle = '#5d7a4e'; c.fillRect(0, 0, 16, 256); c.fillRect(240, 0, 16, 256);
     const mtx = new THREE.CanvasTexture(cv); mtx.colorSpace = THREE.SRGBColorSpace;
-    const g1 = new THREE.Group(), mat1 = rb(2.05, 0.012, 1.0, new THREE.MeshStandardMaterial({ map: mtx, roughness: 0.95 })), pil = rb(0.34, 0.13, 0.5, mt('#e8e4d8')); mat1.position.set(0, 0.006, 0.05); pil.position.set(0.72, 0.075, 0.0); g1.add(mat1, pil);
+    const g1 = new THREE.Group(), mat1 = rb(2.05, 0.012, 1.0, new THREE.MeshStandardMaterial({ map: mtx, roughness: 0.95 })), pil = rb(0.36, 0.19, 0.52, mt('#e8e4d8')); mat1.position.set(0, 0.006, 0.05); pil.position.set(0.6, 0.1, 0.13); g1.add(mat1, pil);
     const g2 = new THREE.Group(), cu = rb(0.64, 0.12, 0.64, mt('#a8483c')), bk = rb(0.54, 0.16, 0.42, mt('#3f5f8a')); cu.position.set(0, 0.03, 0.0); bk.rotation.x = 1.25; bk.position.set(0, 0.25, -0.27); g2.add(cu, bk);
     habit.Side = g1; habit.FloorSit = g2; for (const k in habit) { habit[k].visible = false; scene.add(habit[k]); }
   }
