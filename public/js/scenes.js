@@ -35,6 +35,33 @@ export function t2Shot(room, pose) { // 這個房間能不能擺這個姿勢；�
 }
 export const T2_SHOTS = [];
 for (const r in T2_ROOMS) for (const p in T2_POSES) { const s = t2Shot(r, p); if (s) T2_SHOTS.push(s); }
+// ---------------- 題目 3：誰在門口 ----------------
+// 每一種打扮：who 人物模型、pose 姿勢、on 顯示哪些配件、col 顏色。train 是學生可以拍的，其他只會出現在任務裡（沒教過的打扮）
+export const LOOKS = {
+  son_a: { cls: 'family', name: '兒子', who: 'son', pose: 'wave', on: [], col: { Shirt: '#3f73b8', Pants: '#2b3a55' }, train: 1 },
+  son_b: { cls: 'family', name: '兒子（長袖）', who: 'son', pose: 'stand', on: ['Sleeves'], col: { Shirt: '#9a9ea6', Sleeves: '#9a9ea6', Pants: '#c2ab82' }, train: 1 },
+  dau_a: { cls: 'family', name: '女兒', who: 'dau', pose: 'wave', on: [], col: { Shirt: '#f0c04a', Pants: '#e9e4da', Belt: '#cfc8ba' }, train: 1 },
+  dau_b: { cls: 'family', name: '女兒（提袋）', who: 'dau', pose: 'stand', on: ['Sleeves', 'Bag'], col: { Shirt: '#d98a9a', Sleeves: '#d98a9a', Pants: '#33405c', Bag: '#d9bf8c' }, train: 1 },
+  cou_a: { cls: 'courier', name: '橘色制服', who: 'courier', pose: 'hold', on: ['Vest', 'Cap', 'Box'], col: { Shirt: '#33363d', Pants: '#23252b', Vest: '#ef7d22', Cap: '#ef7d22' }, train: 1 },
+  cou_b: { cls: 'courier', name: '綠色制服', who: 'courier', pose: 'hold', on: ['Sleeves', 'Cap', 'Box'], col: { Shirt: '#2f7d4c', Sleeves: '#2f7d4c', Pants: '#2a3b30', Cap: '#2f7d4c' }, train: 1 },
+  man_a: { cls: 'stranger', name: '拿文件夾的人', who: 'man', pose: 'stand', on: ['Sleeves', 'Folder'], col: { Shirt: '#f1f1ee', Sleeves: '#f1f1ee', Pants: '#2a2c33' }, train: 1 },
+  man_b: { cls: 'stranger', name: '黑衣服的人', who: 'man', pose: 'stand', on: ['Sleeves'], col: { Shirt: '#2c2d32', Sleeves: '#2c2d32', Pants: '#4b4f58' }, train: 1 },
+  wom_a: { cls: 'stranger', name: '紫衣服的人', who: 'woman', pose: 'stand', on: ['Sleeves', 'Bag'], col: { Shirt: '#7a5a9c', Sleeves: '#7a5a9c', Pants: '#3a3a44', Bag: '#5a4636' }, train: 1 },
+  son_c: { cls: 'family', name: '戴帽子和口罩的兒子', who: 'son', pose: 'stand', on: ['Sleeves', 'Cap', 'Mask'], col: { Shirt: '#2f8f8a', Sleeves: '#2f8f8a', Pants: '#2b3a55', Cap: '#a33b35' } },
+  dau_c: { cls: 'family', name: '戴口罩的女兒', who: 'dau', pose: 'stand', on: ['Sleeves', 'Mask'], col: { Shirt: '#b8433b', Sleeves: '#b8433b', Pants: '#e9e4da', Belt: '#cfc8ba' } },
+  cou_c: { cls: 'courier', name: '戴安全帽的送貨員', who: 'courier', pose: 'hold', on: ['Sleeves', 'Helmet', 'Box'], col: { Shirt: '#2f5fa8', Sleeves: '#2f5fa8', Pants: '#23252b', Helmet: '#f2f2ee' } },
+  man_c: { cls: 'stranger', name: '抱著箱子的陌生人', who: 'man', pose: 'hold', on: ['Sleeves', 'Box'], col: { Shirt: '#8a5f3c', Sleeves: '#8a5f3c', Pants: '#3b3f49' } },
+  wom_b: { cls: 'stranger', name: '橘衣服的陌生人', who: 'woman', pose: 'stand', on: ['Folder'], col: { Shirt: '#e08a4a', Pants: '#5b5f6b' } },
+};
+export const T3_TRAIN = Object.keys(LOOKS).filter(k => LOOKS[k].train), T3_NEW = Object.keys(LOOKS).filter(k => !LOOKS[k].train);
+// 一個狀況：誰按門鈴。七成是教過的打扮、三成是沒教過的
+export function makeT3(R, only) {
+  const f = x => +x.toFixed(3), pick = a => a[Math.floor(R() * a.length)], c = R(), cls = c < 0.36 ? 'family' : c < 0.66 ? 'courier' : 'stranger', nov = R() < 0.3;
+  const look = only || pick((nov ? T3_NEW : T3_TRAIN).filter(k => LOOKS[k].cls === cls)), l = R();
+  return { cls: LOOKS[look].cls, room: 'entrance', spot: 'Spot_entrance', visitor: { look },
+    person: { el: f(0.02 + R() * 0.45), k: f(1.5 + R() * 1.4), daz: f((R() * 2 - 1) * 0.65), light: l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim' } };
+}
+
 // 一個狀況：阿嬤的樣子和位置、機甲看的角度和燈光。比例：平常 40%、休息 30%、跌倒 30%
 export function makeT2(R) {
   const f = x => +x.toFixed(3), pick = a => a[Math.floor(R() * a.length)], r = R();

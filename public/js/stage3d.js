@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeShooter, aim, setOnSurface } from './capture.js';
+import { LOOKS } from './scenes.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -285,14 +286,53 @@ export async function createStage(container) {
     gran.traverse(o => { if (o.isBone) b.expandByPoint(o.getWorldPosition(v)); });
     return b.expandByScalar(0.12);
   }
+  // ---------- 門口的人（題目 3）：第一次用到才下載 ----------
+  const people = {}, DOOR = { x: -5.4, y: 4.4 }; let peopleLoad = null, visitorOn = null, porch = null, doorOpen = 0;
+  const leaf = house.getObjectByName('DoorLeaf'), PARTS_ALWAYS = ['Body', 'Hair', 'HairX', 'Shirt', 'Pants', 'Shoes', 'Brow', 'Lash', 'Eyes', 'Belt'];
+  function loadPeople() {
+    if (!peopleLoad) peopleLoad = Promise.all(['son', 'dau', 'courier', 'man', 'woman'].map(async w => {
+      const g = (await load(M + 'people/' + w + '.glb')).scene, P = { root: g, parts: [], mats: {} };
+      g.traverse(o => { const m = /^([a-z]+)__([A-Za-z]+)/.exec(o.name); if (m) P.parts.push({ o, pose: m[1], part: m[2] }); if (o.isMesh) { o.castShadow = o.receiveShadow = true; const k = o.material.name.replace('P_', ''); if (!P.mats[k]) P.mats[k] = [o.material, o.material.color.clone()]; } });
+      g.position.copy(B2T(DOOR.x, DOOR.y, 0)); g.visible = false; scene.add(g); people[w] = P;
+    })).then(() => { buildPorch(); }).catch(e => { peopleLoad = null; throw e; });
+    return peopleLoad;
+  }
+  function visitor(id) { // 換成某一種打扮；沒給就收起來
+    for (const w in people) people[w].root.visible = false; visitorOn = null;
+    const L = LOOKS[id], P = L && people[L.who]; if (!P) return;
+    for (const { o, pose, part } of P.parts) o.visible = pose === L.pose && (PARTS_ALWAYS.includes(part) || L.on.includes(part));
+    for (const k in P.mats) { const [m, c] = P.mats[k]; if (L.col[k]) m.color.set(L.col[k]); else m.color.copy(c); }
+    P.root.visible = true; P.root.updateMatrixWorld(true); visitorOn = P;
+  }
+  function visitorBox() { const b = new THREE.Box3(), t = new THREE.Box3(); for (const { o } of visitorOn.parts) if (o.visible) b.union(t.setFromObject(o)); return b; }
+  function buildPorch() { // 門外的走廊：地磚、牆、對面的門、盆栽
+    porch = new THREE.Group(); const mt = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+    const bx = (x0, y0, z0, x1, y1, z1, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), m); o.position.copy(B2T((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); o.receiveShadow = true; porch.add(o); return o; };
+    const X = DOOR.x, tile = mt('#cfc7b8'), line = mt('#b3aa9a');
+    bx(X - 9, 3.74, -0.1, X + 9, 7, -0.005, tile); const fr = porch.userData.front = new THREE.Group(); fr.add(bx(X - 9, 0.4, -0.1, X + 9, 3.74, -0.005, tile), bx(X - 9, 6.99, 2.44, X + 9, 7.1, 4.2, mt('#efe9da'))); porch.add(fr); // 只有看門外時才顯示
+    for (let k = -15; k <= 15; k++) bx(X + k * 0.6 - 0.006, 3.74, -0.006, X + k * 0.6 + 0.006, 7, -0.002, line);
+    for (let k = 0; k < 6; k++) bx(X - 9, 3.9 + k * 0.6, -0.006, X + 9, 3.912 + k * 0.6, -0.002, line);
+    bx(X - 9, 7, 0, X + 9, 7.1, 2.46, mt('#efe9da')); bx(X - 9, 6.98, 0, X + 9, 7, 1.0, mt('#9dbfae')); bx(X - 9, 6.97, 1.0, X + 9, 7, 1.04, mt('#6f9483'));
+    bx(X + 1.0, 6.94, 0, X + 2.1, 7, 2.15, mt('#5c4232')); bx(X + 1.08, 6.92, 0, X + 2.02, 6.96, 2.07, mt('#7d5a40', 0.6)); bx(X + 1.16, 6.88, 0.98, X + 1.2, 6.92, 1.12, mt('#c9a25a', 0.4));
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.34, 28), mt('#b5694a')); pot.position.copy(B2T(X - 1.45, 6.55, 0.17)); pot.castShadow = true; porch.add(pot);
+    const lm = mt('#4f8a55'); for (const [a, b, c, r] of [[0, 0, 0.55, 0.24], [0.14, 0.06, 0.74, 0.18], [-0.14, -0.05, 0.78, 0.19], [0.02, -0.1, 0.95, 0.16]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), lm); l.position.copy(B2T(X - 1.45 + a, 6.55 + b, c)); l.castShadow = true; porch.add(l); }
+    porch.userData.front.visible = false; porch.visible = !!api.doorTask; scene.add(porch);
+  }
+  const setDoor = t => { doorOpen = t; if (leaf) leaf.rotation.y = -1.75 * t; };
+  const outside = on => { house.visible = gran.visible = robot.visible = !on; if (porch) porch.userData.front.visible = on; frontWall.visible = !on; }; // 只看門外（門鈴鏡頭、拍照）
   const PERSON_BG = new THREE.Color('#8f8a82');
-  function shootPersonOnly() { // 機甲先找到人、把人框出來，只看阿嬤的姿勢（背景不會干擾）
-    const keep = [house.visible, robot.visible, scene.background], vis = [];
+  function shootPersonOnly(door) { // 機甲先找到人、把人框出來，只看阿嬤的姿勢（背景不會干擾）
+    const keep = [house.visible, robot.visible, scene.background], vis = [], g0 = gran.visible, p0 = porch && porch.visible, v0 = visitorOn && visitorOn.root.visible;
+    if (door) gran.visible = false; else if (visitorOn) visitorOn.root.visible = false; if (porch) porch.visible = false;
     for (const k in items) { vis.push(items[k].node.visible); items[k].node.visible = false; }
     house.visible = false; robot.visible = false; scene.background = PERSON_BG;
     const out = shooter(scene, povCam);
     [house.visible, robot.visible, scene.background] = keep; let i = 0; for (const k in items) items[k].node.visible = vis[i++];
+    gran.visible = g0; if (porch) porch.visible = p0; if (visitorOn) visitorOn.root.visible = v0;
     return out;
+  }
+  function aimVisitor(ps, az) {
+    const b = visitorBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2; aim(povCam, c, az, ps.el, ps.k * r, r * 0.9);
   }
   function aimPerson(ps, spotName) {
     const b = granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
@@ -302,9 +342,10 @@ export async function createStage(container) {
   // ---------- 拍照模式（題目 2）：在阿嬤家裡繞著阿嬤拖曳換角度 ----------
   let orbit = null, photoShot = null;
   function photoMode(shot) {
-    if (!shot) { if (orbit) { orbit.dispose(); orbit = null; } photoShot = null; robot.visible = true; setLight('day'); fitCamera(); return; }
-    photoShot = shot; robot.visible = false; placeItem(null); grandma(shot.pose, shot.at); setLight(shot.light || 'day');
-    const b = granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    if (!shot) { if (photoShot && photoShot.look) { outside(false); visitor(null); } if (orbit) { orbit.dispose(); orbit = null; } photoShot = null; robot.visible = true; setLight('day'); fitCamera(); return; }
+    photoShot = shot; placeItem(null); setLight(shot.light || 'day');
+    if (shot.look) { visitor(shot.look); outside(true); } else { robot.visible = false; grandma(shot.pose, shot.at); }
+    const b = shot.look ? visitorBox() : granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
     if (!orbit) { orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.enablePan = false; orbit.rotateSpeed = 0.7; }
     orbit.target.copy(c); orbit.minDistance = r * 1.2; orbit.maxDistance = r * 4.2;
     orbit.minPolarAngle = 0.15; orbit.maxPolarAngle = 1.45; orbit.minAzimuthAngle = -1.25; orbit.maxAzimuthAngle = 1.25; // 只能從房間開放的那一面拍，不會穿進牆裡
@@ -313,13 +354,13 @@ export async function createStage(container) {
   }
   function photoPose() { // 目前的相機位置 → 拍攝參數（方位角、仰角、距離倍數）
     const c = photoShot.c, v = camera.position.clone().sub(c), d = v.length();
-    return { s: photoShot.id, az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / photoShot.r).toFixed(3), light: photoShot.light || 'day' };
+    return { ...(photoShot.look ? { p: photoShot.look } : { s: photoShot.id }), az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / photoShot.r).toFixed(3), light: photoShot.light || 'day' };
   }
   // 時段燈光：白天、傍晚（暖色、斜射）、昏暗
   const LIGHT = { day: ['#fff6e6', 1.3, '#fff1dc', 2.2, [-3, 9, 7]], warm: ['#ffe2bd', 0.75, '#ffbf7a', 1.6, [-8, 3.5, 5]], dim: ['#c9d3e6', 0.38, '#ffd9a8', 0.55, [-3, 9, 7]] };
 // 給人看的畫面另外打燈：傍晚和昏暗時檯燈會亮、窗外天色會變
   const SHOW = { day: ['#fff8ec', 1.35, '#fff1dc', 2.2, 0.15, '#cfe9f5'], warm: ['#ffdcb8', 0.95, '#ffb468', 1.7, 1.0, '#ffb877'], dim: ['#a9b9dc', 0.75, '#c3cff0', 0.45, 2.1, '#2b3856'] };
-  const lamps = [[-3.1, 2.95, 1.5, 2.2], [6.4, 2.9, 1.25, 0.9], [1.8, 1.6, 2.2, 3.6], [-5.4, 1.8, 2.2, 2.4]].map(([x, y, h, w]) => { const L = new THREE.PointLight('#ffcf94', 0, 6, 1.6); L.position.copy(B2T(x, y, h)); L.userData.w = w; scene.add(L); return L; });
+  const lamps = [[-3.1, 2.95, 1.5, 2.2], [6.4, 2.9, 1.25, 0.9], [1.8, 1.6, 2.2, 3.6], [-5.4, 1.8, 2.2, 2.4], [-5.4, 4.9, 2.3, 2.6]].map(([x, y, h, w]) => { const L = new THREE.PointLight('#ffcf94', 0, 6, 1.6); L.position.copy(B2T(x, y, h)); L.userData.w = w; scene.add(L); return L; });
   const skinM = []; gran.traverse(o => { if (o.isMesh && /AgedSkin/.test(o.material.name)) skinM.push(o.material); });
   const shadeM = [], skyM = []; house.traverse(o => { if (o.isMesh) { if (o.material.name === 'Lamp_Shade') shadeM.push(o.material); if (o.material.name === 'Window_Sky') skyM.push(o.material); } });
   const shadeE = shadeM.map(m => m.emissiveIntensity), sky0 = skyM.map(m => [m.color.clone(), m.emissive.clone()]);
@@ -328,8 +369,9 @@ export async function createStage(container) {
     const L = LIGHT[lightNow] || LIGHT.day, B = SHOW[lightNow] || SHOW.day, U = on ? B : L;
     hemi.color.set(U[0]); hemi.intensity = U[1]; sun.color.set(U[2]); sun.intensity = U[3]; sun.position.set(...L[4]);
     skinM.forEach(m => m.color.setScalar(on ? 1.55 : 1)); // 給人看的時候臉亮一點
-    frontWall.visible = on;
+    frontWall.visible = on && house.visible;
     lamps.forEach(l => { l.intensity = on ? l.userData.w * B[4] : 0; });
+    if (on) lamps[4].intensity = porch && porch.visible ? 5 + 2.5 * B[4] : 0; // 走廊的燈
     shadeM.forEach((m, i) => { m.emissiveIntensity = on ? shadeE[i] * (0.6 + B[4]) : shadeE[i]; });
     skyM.forEach((m, i) => { if (on) { m.color.set(B[5]); m.emissive.set(B[5]).multiplyScalar(0.75); } else { m.color.copy(sky0[i][0]); m.emissive.copy(sky0[i][1]); } });
   }
@@ -348,7 +390,7 @@ export async function createStage(container) {
   function placeBubs() {
     const W = container.clientWidth, H = container.clientHeight;
     for (const who in bubs) { const d = bubs[who]; if (d.hidden) continue; d.style.visibility = povShow || orbit ? 'hidden' : 'visible';
-      if (who === 'gran') gHead.getWorldPosition(bubV), bubV.y += 0.2; else parts.head.getWorldPosition(bubV), bubV.y += 0.46;
+      if (who === 'gran') gHead.getWorldPosition(bubV), bubV.y += 0.2; else if (who === 'visitor') { if (!visitorOn) continue; bubV.copy(visitorOn.root.position); bubV.y = visitorBox().max.y + 0.1; } else parts.head.getWorldPosition(bubV), bubV.y += 0.46;
       bubV.project(camera); const w = d.offsetWidth / 2, x = Math.max(w + 8, Math.min(W - w - 8, (bubV.x + 1) / 2 * W)), y = Math.max(d.offsetHeight + 8, Math.min(H - 16, (1 - bubV.y) / 2 * H));
       d.style.transform = `translate(${x - w}px,${y - d.offsetHeight}px)`; }
   }
@@ -367,7 +409,41 @@ export async function createStage(container) {
   let ro = new ResizeObserver(() => { if (!orbit) fitCamera(); else { const w = container.clientWidth || 640, h = container.clientHeight || 300; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } });
   fitCamera(); ro.observe(container);
 
+  // ---------- 題目 3 的演出：門鈴響 → 開到玄關 → 門鈴鏡頭看是誰 → 開門／請阿嬤來看／不開門 ----------
+  const DOOR_CAM = shotOf3([-5.15, -0.35, 1.6], [-5.42, 3.6, 0.98], 36), DOOR_SPOT = { p: V(-4.72, 2.15, 0), face: Math.PI + 0.42 }, DOOR_GRAN = { p: V(-6.05, 1.85, 0), face: Math.PI - 0.3 };
+  async function playDoor(ev, fast, onSee, onAct) {
+    restArms(); cine = null; setDoor(0); grandma('Sit', 'Seat_Sofa'); visitor(ev.visitor.look); setLight(ev.person.light);
+    await driveTo(DOOR_SPOT, fast); setFace('look');
+    if (!fast) { aimVisitor(ev.person, ev.person.daz); const e = renderer.domElement; povCam.aspect = (e.clientWidth || 2) / (e.clientHeight || 1); povCam.fov *= 1.22; povCam.updateProjectionMatrix(); outside(true); povShow = true; }
+    onSee && onSee();
+    const cls = LOOKS[ev.visitor.look].cls, open = ev.act === 'open' || (ev.act === 'ask' && cls !== 'stranger');
+    if (!fast) { await sleep(1700); povShow = false; povCam.aspect = 1; povCam.updateProjectionMatrix(); outside(false); }
+    if (ev.act === 'ask') { A.Door_Gran = DOOR_GRAN; grandma('Idle', 'Door_Gran'); }
+    if (!fast) {
+      cine = DOOR_CAM; camInit = false; await sleep(450);
+      if (ev.act === 'refuse') { setFace('ask'); await Promise.all([pose(parts.armR, -2.4, 400), pose(parts.foreR, -1.4, 400)]); await sleep(350); }
+      if (ev.act === 'ask') { await turnTo(yawTo(headPos())); await tilt(parts.head, 0.2); await sleep(300); await turnTo(DOOR_SPOT.face); }
+      if (open) await tween(650, t => setDoor(ease(t)));
+    }
+    onAct && onAct(); setFace(OUT_FACE[ev.out] || 'idle'); if (fast) return;
+    await sleep(500); await turnTo(0.2, 260);
+    if (ev.out === 'right') { await tween(520, t => { parts.armL.rotation.x = -2.2 * Math.sin(t * Math.PI); }); }
+    else if (ev.out === 'harm' || ev.out === 'miss') { await tween(500, t => { parts.head.rotation.y = Math.sin(t * Math.PI * 4) * 0.25; }); parts.head.rotation.y = 0; }
+    await sleep(1000);
+  }
+
   const api = {
+    doorTask: false, loadPeople, visitor, setDoor,
+    /** 題目 3：這一題才看得到門外的走廊 */
+    setDoorTask(on) { api.doorTask = on; if (porch) porch.visible = on; if (!on) { visitor(null); setDoor(0); } beauty(true); },
+    /** 門鈴鏡頭看到的人（練習場、檢定） */
+    lookVisitor(ev) { visitor(ev.visitor.look); setLight(ev.person.light); aimVisitor(ev.person, ev.person.daz); return shootPersonOnly(true); },
+    keepView() { if (photoShot && photoShot.look) outside(true); },
+    /** 用拍攝參數重拍（ps.p 是打扮） */
+    shootLook(ps) {
+      const keep = photoShot && photoShot.look, l0 = lightNow; visitor(ps.p); setLight(ps.light || 'day'); aimVisitor(ps, ps.az); const out = shootPersonOnly(true);
+      visitor(keep || null); setLight(l0); return { ...out, pose: ps };
+    },
     scene, camera, renderer, anchors: A, info,
     setLook, setFace, say, grandma, items, pov: false,
     /** 機甲在這個狀況會看到的畫面（拍照前先把物品、阿嬤擺好，機甲自己不入鏡） */
@@ -399,9 +475,10 @@ export async function createStage(container) {
       return { ...out, pose: ps };
     },
     reset() { R.pos.copy(A.Robot_Home.p); R.yaw = 0.35; // 待命時面向鏡頭
-      restArms(); cine = null; say('robot'); say('gran'); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
+      restArms(); cine = null; say('robot'); say('gran'); say('visitor'); visitor(null); setDoor(0); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
     /** 播一個狀況：開到那間房間，看、做動作、顯示結果。onSee/onAct 讓網頁更新文字 */
     async playEvent(ev, { fast = false, onSee, onAct } = {}) {
+      if (ev.visitor) return playDoor(ev, fast, onSee, onAct);
       const room = roomOfSpot(ev.spot);
       restArms(); cine = null;
       if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at);
@@ -421,7 +498,7 @@ export async function createStage(container) {
       await doAct(ev, fast, room); onAct && onAct();
       await showOutcome(ev, fast, room); if (!fast) await sleep(800);
     },
-    async home(fast) { restArms(); cine = null; say('robot'); say('gran'); setFace('idle'); await driveTo('Robot_Home', fast); if (fast) { R.yaw = 0.35; applyRobot(); } else await turnTo(0.35); },
+    async home(fast) { restArms(); cine = null; say('robot'); say('gran'); say('visitor'); setFace('idle'); visitor(null); setDoor(0); await driveTo('Robot_Home', fast); if (fast) { R.yaw = 0.35; applyRobot(); } else await turnTo(0.35); },
     stop() { running = false; },
     start() { if (!running) { running = true; clock.getDelta(); frame(); } },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); },

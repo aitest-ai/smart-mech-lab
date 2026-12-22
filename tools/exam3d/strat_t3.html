@@ -1,0 +1,22 @@
+<!doctype html><body style="margin:0"><div id="v" style="width:500px;height:300px;position:relative"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// 題目 3：模擬不同的學生怎麼拍門口的人（給 validate_t3.mjs 用）
+import { createStage } from '/js/stage3d.js'; import { LOOKS, T3_TRAIN } from '/js/scenes.js'; import * as VIS from '/js/vision.js'; import { rng } from '/js/engine.js';
+const st = await createStage(document.getElementById('v')); await st.loadPeople();
+async function set(kind, seed) {
+  const R = rng(seed), out = [];
+  for (const p of T3_TRAIN) {
+    if (kind === 'onePerClass' && !['son_a', 'cou_a', 'man_a'].includes(p)) continue;
+    const n = kind === 'onePerClass' ? 5 : kind === 'oneEach' ? 1 : kind === 'burst5' ? 5 : 8;
+    for (let i = 0; i < n; i++) {
+      const light = kind === 'burst8lights' ? ['day', 'warm', 'dim'][i % 3] : 'day';
+      const ps = n === 1 ? { p, az: 0.3, el: 0.3, k: 2, light } : { p, az: -0.9 + i * (1.8 / (n - 1)) + R() * 0.1, el: 0.2 + R() * 0.3, k: 1.7 + R() * 0.8, light };
+      out.push({ cls: LOOKS[p].cls, vec: Array.from(await VIS.embed(st.shootLook(ps).rgba)) });
+    }
+  }
+  return out;
+}
+window.sets = async () => { const r = {}; for (const k of ['onePerClass', 'oneEach', 'burst5', 'burst8lights']) r[k] = [await set(k, 11), await set(k, 22)]; return r; };
+window.ready = true;
+</script>

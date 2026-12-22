@@ -33,7 +33,7 @@ const project = () => ({
   monitors: [], extensions: ['mech'], meta: { semver: '3.0.0', vm: '0.2.0', agent: 'smart-mech-lab' },
 });
 // 每一題的起始作品：看到 X 就做 Y，不然繼續巡邏；加上換裝
-const STARTERS = { t1: ['阿嬤的藥', 'mech_remind', 'starter.json'], t2: ['跌倒', 'mech_call', 'starter_t2.json'] };
+const STARTERS = { t1: ['阿嬤的藥', 'mech_remind', 'starter.json'], t2: ['跌倒', 'mech_call', 'starter_t2.json'], t3: ['家人', 'mech_open', 'starter_t3.json'] };
 mkdirSync(new URL('../public/projects/', import.meta.url), { recursive: true });
 for (const [task, [cls, act, file]] of Object.entries(STARTERS)) {
   blocks = {}; n = 0;

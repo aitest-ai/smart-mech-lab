@@ -5,6 +5,7 @@ import { roomOf } from '../public/js/scenes.js';
 import * as T1 from './data-t1.js';
 import { EXAM3D } from './data-t1-3d.js';
 import { EXAM_T2 } from './data-t2-3d.js';
+import { EXAM_T3 } from './data-t3-3d.js';
 const DATA = { t1: T1 };
 const now = () => Date.now();
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -125,11 +126,12 @@ async function api(req, env, url, p) {
     let ir; try { ir = compileProject(proj); } catch (e) { return fail('程式讀不出來，請重新整理網頁再試一次'); }
     const photos = cleanPhotos(task, body.photos);
     if (new Set(photos.map(p => p.cls)).size < 2) return fail('至少要拍兩類東西給機甲看');
-    // 題目 1：每個時段從那間房間的檢定畫面裡抽一個；題目 2：從全部的畫面裡抽（不重複）
+    // 題目 1：每個時段從那間房間的檢定畫面裡抽一個；題目 2、3：從全部的畫面裡抽（不重複）
     const seed = 1 + Math.floor(Math.random() * 999999), R = rng(seed), used = new Set(), pool = [];
-    if (task.id === 't2') while (pool.length < RULES.EVENTS) {
-      const k = Math.floor(R() * EXAM_T2.length); if (used.has(k)) continue; used.add(k);
-      const x = EXAM_T2[k]; pool.push({ id: 'g' + k, truth: x.truth, vec: x.vec, room: x.room, scene: x.scene });
+    const ALL = { t2: EXAM_T2, t3: EXAM_T3 }[task.id];
+    if (ALL) while (pool.length < RULES.EVENTS) {
+      const k = Math.floor(R() * ALL.length); if (used.has(k)) continue; used.add(k);
+      const x = ALL[k]; pool.push({ id: 'g' + k, truth: x.truth, vec: x.vec, room: x.room, scene: x.scene });
     }
     else for (let i = 0; i < RULES.EVENTS; i++) {
       const room = roomOf(task.id, 7 + i), list = EXAM3D[room] || []; let k, tries = 0;
@@ -137,7 +139,7 @@ async function api(req, env, url, p) {
       used.add(room + k); pool.push({ id: room + k, truth: list[k].truth, vec: list[k].vec, item: list[k].item, room });
     }
     const r = mission(task, ir, {}, pool, {}, seed, RULES.EVENTS, card => {
-      const g = visGuess(card.vec, photos); return { label: g.label, conf: g.conf, near: [] };
+      const g = visGuess(card.vec, photos, task.sim); return { label: g.label, conf: g.conf, near: [] };
     }, true), c = r.count;
     const per = Object.fromEntries(Object.keys(task.classes).map(k => [k, photos.filter(p => p.cls === k).length]));
     await db.batch([

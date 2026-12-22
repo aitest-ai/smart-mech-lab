@@ -67,6 +67,7 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 .vf.flash{animation:flash .25s}@keyframes flash{0%{background:rgba(255,255,255,.85)}100%{background:transparent}}
 .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .seg{display:flex;border:2px solid var(--line);border-radius:999px;overflow:hidden;background:#fff}
+.seg:empty{display:none}
 .seg span{padding:4px 10px;color:var(--mute);font-size:13px;font-weight:700;align-self:center}
 .seg button{border:0;background:none;padding:5px 12px;font-size:14px;font-weight:700}
 .seg button.on{background:var(--teal);color:#fff}
@@ -106,6 +107,7 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 #brief .bd{padding:22px 24px 70px}#brief h2{font-size:24px;margin:0 0 6px}#brief p{margin:6px 0;line-height:1.65}#brief .mute{color:var(--mute);font-size:14px}
 @media (max-width:760px){#briefBody{grid-template-columns:1fr}#brief .hero{aspect-ratio:16/9}}
 .medcard{display:flex;gap:12px;margin:12px 0}.medcard figure{flex:1;margin:0;border:2px solid var(--line);border-radius:14px;padding:8px;background:#fff;text-align:center}
+.m3 figure{padding:6px 4px}.m3 img{max-width:84px!important}
 .medcard img{width:100%;max-width:104px;aspect-ratio:1;border-radius:10px;background:#eee;display:block;margin:0 auto 6px}
 .medcard figcaption{font-size:14px;color:var(--mute)}.medcard figcaption b{display:block;color:var(--ink,#222);font-size:15px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;list-style:none;padding:0;margin:10px 0;counter-reset:n}.steps li{counter-increment:n;background:#fff;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.45}.steps b{display:block;color:var(--teal2);font-size:15px}.steps b::before{content:counter(n) " "}

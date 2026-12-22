@@ -14,8 +14,8 @@ export const RULES = {
 };
 export const OUTCOME = { right: '幫對了', ask: '問人確認', askOver: '問太多次', fuss: '白忙一場', miss: '漏掉', harm: '闖禍' };
 // 所有題目共用的動作；每一題只開放其中幾個
-export const ACT_NAME = { remind: '提醒吃藥並遞上', call: '呼叫家人', ask: '請阿嬤確認', patrol: '繼續巡邏', idle: '沒有動作' };
-const ACTION_OPS = { mech_remind: 'remind', mech_call: 'call', mech_ask: 'ask', mech_patrol: 'patrol' };
+export const ACT_NAME = { remind: '提醒吃藥並遞上', call: '呼叫家人', ask: '請阿嬤確認', open: '開門', refuse: '不開門並通知家人', patrol: '繼續巡邏', idle: '沒有動作' };
+const ACTION_OPS = { mech_remind: 'remind', mech_call: 'call', mech_ask: 'ask', mech_open: 'open', mech_refuse: 'refuse', mech_patrol: 'patrol' };
 export const ROOM_NAME = { entrance: '玄關', living: '客廳', kitchen: '廚房', bedroom: '臥室' };
 // 舊版「看到的是」選單的名稱（之前的作品還是要能用）
 const OLD_CLS = { 藥盒: 'pill', 零食罐: 'snack', 其他: 'other' };
@@ -35,18 +35,26 @@ export const TASKS = {
     actions: ['call', 'ask', 'patrol'],
     table: { ok: { call: 'fuss', patrol: 'right' }, rest: { call: 'fuss', patrol: 'right' }, fall: { call: 'right', patrol: 'harm' } },
   },
+  // 題目 3：檢定會出現沒教過的打扮，信心不夠時要先問阿嬤。送貨員本來就要請阿嬤來簽收，所以問阿嬤是正確答案，不算打擾次數
+  t3: {
+    id: 't3', name: '誰在門口', studio: 'door', perItem: 8, items: 9, sim: [0.87, 0.96], // 教過的打扮相似度約 0.94～0.96、沒教過的約 0.90
+    classes: { family: '家人', courier: '送貨員', stranger: '不認識的人' },
+    actions: ['open', 'ask', 'refuse', 'patrol'],
+    table: { family: { open: 'right', refuse: 'fuss', patrol: 'miss' }, courier: { ask: 'right', open: 'fuss', refuse: 'fuss', patrol: 'miss' }, stranger: { open: 'harm', refuse: 'right', patrol: 'miss' } },
+  },
 };
 /* ---------------- 照片辨識（攝影棚版，伺服器和瀏覽器共用） ---------------- */
 // 特徵是長度 1 的向量；找最像的 K 張照片投票，信心看最像那張有多像（SIM_LO～SIM_HI 之間換算）
 export const VIS = { K: 3, SIM_LO: 0.6, SIM_HI: 0.9, DIM: 1280 }; // 校準（有包裝圖）：不同類的照片相似度中位數約 0.61，同一個東西換角度約 0.65～0.88
 export function vcos(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
-export function visGuess(vec, photos) {
+export function visGuess(vec, photos, range) { // range：這一題的相似度換算範圍（人物照片彼此比較像，要另外校準）
+  const [lo, hi] = range || [VIS.SIM_LO, VIS.SIM_HI];
   const nb = photos.filter(p => p.vec).map(p => ({ p, sim: vcos(vec, p.vec) })).sort((a, b) => b.sim - a.sim);
   if (!nb.length) return { label: null, conf: 0, near: [], votes: {} };
   const top = nb.slice(0, VIS.K), votes = {}; let total = 0;
   for (const n of top) { const w = Math.max(0.01, n.sim); votes[n.p.cls] = (votes[n.p.cls] || 0) + w; total += w; }
   const label = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0];
-  const close = Math.min(1, Math.max(0, (top[0].sim - VIS.SIM_LO) / (VIS.SIM_HI - VIS.SIM_LO)));
+  const close = Math.min(1, Math.max(0, (top[0].sim - lo) / (hi - lo)));
   const share = {}; for (const k in votes) share[k] = Math.round(100 * votes[k] / total * (0.35 + 0.65 * close));
   return { label, conf: share[label], near: top, votes: share };
 }
@@ -405,7 +413,7 @@ export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, 
     const act = task.actions.includes(d.act) ? d.act : 'patrol'; // 沒有做動作，或用了這一題沒有的動作，就當成繼續巡邏
     if (d.act && d.act !== 'idle' && !task.actions.includes(d.act)) d.warn = d.warn || `這一題用不到「${ACT_NAME[d.act]}」，機甲會繼續巡邏`;
     let out;
-    if (act === 'ask') { asks++; out = asks > RULES.ASK_FREE ? 'askOver' : 'ask'; }
+    if (act === 'ask' && !task.table[card.truth].ask) { asks++; out = asks > RULES.ASK_FREE ? 'askOver' : 'ask'; }
     else out = task.table[card.truth][act] || 'fuss';
     score += RULES.SCORE[out]; count[out] = (count[out] || 0) + 1; last = act; steps += d.steps;
     err = err || d.err; warn = warn || d.warn;

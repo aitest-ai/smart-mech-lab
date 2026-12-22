@@ -4,7 +4,7 @@
 # 座標：X 向右、Y 向後（Blender），前牆在 y=0（拿掉），後牆在 y=3.6。
 # 匯出的定位點（空物件，網頁會讀）：Spot_<房間>（機甲停的位置）、Seat_Sofa、Seat_Dining、Bed_Top、Floor_<房間>（跌倒的位置）、Door_Out（訪客站的位置）、Table_<房間>（放東西的桌面）
 import bpy, bmesh, math, os, json, random
-from mathutils import Vector
+from mathutils import Vector, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -149,6 +149,10 @@ floors = ['tileF', 'wood', 'tileF', 'wood']; walls = ['wallA', 'wallC', 'wallB',
 for i, r in enumerate(ROOMS):
     box('Floor_' + r, X0(i), 0, -0.1, X0(i) + RW, RD, 0, M[floors[i]], uv=0.5 if floors[i] == 'wood' else 0.9)
     # 後牆（玄關的後牆開門、其他有窗）
+    if i == 0:  # 玄關：牆上留門洞
+        for nm, a, z0_, b in (('a', X0(i), 0, CX(i) - 0.48), ('b', CX(i) + 0.48, 0, X0(i) + RW), ('c', CX(i) - 0.48, 2.1, CX(i) + 0.48)): box('WallBack_entrance_' + nm, a, RD, z0_, b, RD + WT, WH, M[walls[i]], uv=0.6)
+        for a, b in ((X0(i), CX(i) - 0.5), (CX(i) + 0.5, X0(i) + RW)): box('Skirting_' + r, a, RD - 0.02, 0, b, RD, 0.1, M['trim'])
+        continue
     box('WallBack_' + r, X0(i), RD, 0, X0(i) + RW, RD + WT, WH, M[walls[i]], uv=0.6)
     box('Skirting_' + r, X0(i), RD - 0.02, 0, X0(i) + RW, RD, 0.1, M['trim'])
 # 兩端的側牆
@@ -174,8 +178,7 @@ for i in (1, 2, 3): window(CX(i) + (0.6 if i == 1 else 0))
 # ---------- 玄關 ----------
 i = 0; cx = CX(i)
 # 大門（後牆）：門框＋紅色木門（往內開一半）＋門把
-box('DoorFrameOut', cx - 0.56, RD - 0.06, 0, cx + 0.56, RD + 0.02, 2.16, M['trim'], bevel=0.01)
-box('DoorHole', cx - 0.48, RD - 0.065, 0, cx + 0.48, RD + 0.03, 2.1, M['dark'])
+for a, z0_, b, z1_ in ((cx - 0.56, 0, cx - 0.48, 2.16), (cx + 0.48, 0, cx + 0.56, 2.16), (cx - 0.48, 2.09, cx + 0.48, 2.16)): box('DoorFrameOut', a, RD - 0.06, z0_, b, RD + WT + 0.02, z1_, M['trim'], bevel=0.005)
 box('FrontDoor', cx - 0.48, RD - 0.11, 0.02, cx + 0.48, RD - 0.06, 2.08, M['door'], bevel=0.01)
 for z in (0.5, 1.5): box('DoorPanel', cx - 0.36, RD - 0.115, z - 0.35, cx + 0.36, RD - 0.11, z + 0.35, M['trim'], bevel=0.005)
 cyl('DoorKnob', cx + 0.36, RD - 0.15, 1.0, 0.035, 0.04, M['brass'])
@@ -300,9 +303,13 @@ for o in list(sc.objects):
             with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier=m.name)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'grandma_house_parts.blend'), compress=True)  # 家具還沒合併的版本（給穿模檢查用）
 bpy.ops.object.select_all(action='DESELECT')
+# 大門獨立成一個物件，轉軸在左邊的門框
+leaf = [o for o in sc.objects if o.name.startswith(('FrontDoor', 'DoorPanel', 'DoorKnob'))]
+with bpy.context.temp_override(active_object=leaf[0], selected_editable_objects=leaf, selected_objects=leaf): bpy.ops.object.join()
+leaf = leaf[0]; leaf.name = 'DoorLeaf'; hinge = Vector((CX(0) - 0.48, RD - 0.06, 0)); mw = leaf.matrix_world.copy(); leaf.data.transform(Matrix.Translation(-hinge) @ mw); leaf.matrix_world = Matrix.Translation(hinge)
 by_mat = {}
 for o in sc.objects:
-    if o.type == 'MESH' and o.data.materials: by_mat.setdefault(o.data.materials[0].name, []).append(o)
+    if o.type == 'MESH' and o.data.materials and o != leaf: by_mat.setdefault(o.data.materials[0].name, []).append(o)
 for name, objs in by_mat.items():
     if len(objs) < 2: continue
     with bpy.context.temp_override(active_object=objs[0], selected_editable_objects=objs, selected_objects=objs): bpy.ops.object.join()
