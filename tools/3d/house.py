@@ -106,6 +106,33 @@ def cyl(name, x, y, z0, r, h, m, seg=24, r2=None, bevel=0.0):
     bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=h)
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); o.location = (x, y, z0 + h / 2)
     return link(o, m, bevel, smooth=True)
+def lathe(name, x, y, z0, prof, m, seg=40):
+    """繞一圈的器皿：prof = [(半徑, 高度), ...]"""
+    bm = bmesh.new(); rings = []
+    for r, h in prof: rings.append([bm.verts.new((max(r, 1e-4) * math.cos(2 * math.pi * k / seg), max(r, 1e-4) * math.sin(2 * math.pi * k / seg), h)) for k in range(seg)])
+    for a_, b_ in zip(rings, rings[1:]):
+        for k in range(seg): bm.faces.new((a_[k], a_[(k + 1) % seg], b_[(k + 1) % seg], b_[k]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); o.location = (x, y, z0); return link(o, m, 0, smooth=True)
+def tube(name, x, y, z0, pts, rad, m, seg=12):
+    """順著一串點彎的管子（把手、壺嘴），rad 可以是一個數或每點一個"""
+    P = [Vector(p) for p in pts]; bm = bmesh.new(); rings = []
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); u = t.cross(Vector((0, 1, 0))); u = (u if u.length > 1e-3 else Vector((1, 0, 0))).normalized(); w = t.cross(u); r = rad[i] if isinstance(rad, (list, tuple)) else rad
+        rings.append([bm.verts.new(p + (u * math.cos(2 * math.pi * k / seg) + w * math.sin(2 * math.pi * k / seg)) * r) for k in range(seg)])
+    for a_, b_ in zip(rings, rings[1:]):
+        for k in range(seg): bm.faces.new((a_[k], a_[(k + 1) % seg], b_[(k + 1) % seg], b_[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); o.location = (x, y, z0); return link(o, m, 0, smooth=True)
+def arc(cx_, cz, rx, rz, a0, a1, n=14): return [(cx_ + rx * math.cos(a0 + (a1 - a0) * i / n), 0, cz + rz * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+def teapot(x, y, z, m, k=1.0):
+    lathe('Teapot', x, y, z, [(q * k, h * k) for q, h in [(0, .004), (.036, .004), (.038, 0), (.042, .004), (.058, .02), (.066, .045), (.062, .07), (.048, .088), (.036, .093), (.034, .097), (.03, .101), (.016, .108), (.006, .111), (.006, .115), (.01, .12), (.01, .126), (.004, .131), (0, .131)]], m)
+    tube('TeapotSpout', x, y, z, [(q * k, 0, h * k) for q, h in [(.055, .035), (.078, .045), (.09, .066), (.104, .088)]], [.015 * k, .012 * k, .009 * k, .0075 * k], m)
+    tube('TeapotHandle', x, y, z, [(-.056 * k + (p[0]) * k, 0, p[2] * k) for p in arc(0, .052, .042, .032, math.pi / 2, math.pi * 1.5)], .0055 * k, m)
+def teacup(x, y, z, m):
+    lathe('TeaCupSaucer', x, y, z, [(0, .003), (.028, .003), (.03, 0), (.036, .003), (.056, .01), (.057, .012), (.035, .007), (0, .006)], m)
+    lathe('TeaCup', x, y, z + .006, [(0, 0), (.018, 0), (.02, .004), (.031, .02), (.036, .046), (.0345, .046), (.029, .021), (.017, .008), (0, .007)], m)
+    tube('TeaCupHandle', x, y, z + .006, [(p[0], 0, p[2]) for p in arc(.034, .027, .017, .013, -math.pi / 2, math.pi / 2)], .003, m, 8)
 def blob(name, loc, size, m, sub=2, bevel=0.08):
     """軟軟的方塊（坐墊、枕頭、棉被）：圓角＋細分"""
     o = box(name, loc[0] - size[0] / 2, loc[1] - size[1] / 2, loc[2] - size[2] / 2, loc[0] + size[0] / 2, loc[1] + size[1] / 2, loc[2] + size[2] / 2, m, bevel=bevel)
@@ -183,7 +210,16 @@ for x in (cx - 0.6, cx + 0.4):
     for y in (1.4, 1.9): box('CoffeeTableLeg', x - 0.025, y - 0.025, 0, x + 0.025, y + 0.025, 0.4, M['teak'])
 anchor('Table_living', cx + 0.08, 1.65, 0.45)  # 任務物品放的位置（茶具在左邊）
 # 茶几上的茶具、遙控器
-cyl('Teapot', cx - 0.52, 1.78, 0.45, 0.07, 0.11, M['white'], r2=0.05); cyl('TeaCup', cx - 0.5, 1.5, 0.45, 0.035, 0.05, M['white'], r2=0.04)  # 茶具靠左邊，右邊留給任務的物品
+teapot(cx - 0.5, 1.79, 0.45, M['white']); teacup(cx - 0.48, 1.52, 0.45, M['white'])
+# 牆上的畫：沙發上方，窗戶左邊
+for k, (px, pz, pw, ph, ca, cb) in enumerate([(cx - 0.98, 1.66, 0.36, 0.46, 'plant', 'sheet'), (cx - 0.52, 1.7, 0.3, 0.3, 'cushion', 'sheet')]):
+    if ca not in M: ca = 'door'
+    if cb not in M: cb = 'white'
+    box(f'PicFrame{k}', px - pw / 2, RD - 0.03, pz - ph / 2, px + pw / 2, RD, pz + ph / 2, M['teak'] if 'teak' in M else M['light'], bevel=0.006)
+    box(f'PicMat{k}', px - pw / 2 + .025, RD - 0.034, pz - ph / 2 + .025, px + pw / 2 - .025, RD - 0.02, pz + ph / 2 - .025, M[cb])
+    box(f'PicHill{k}', px - pw / 2 + .06, RD - 0.037, pz - ph / 2 + .06, px + pw / 2 - .06, RD - 0.03, pz - ph * .02, M[ca])
+    o_ = cyl(f'PicSun{k}', px + pw * .12, RD - 0.035, 0, pw * .1, 0.004, M['door']); o_.rotation_euler = (math.pi / 2, 0, 0); o_.location = (px + pw * .12, RD - 0.036, pz + ph * .16)
+#  # 茶具靠左邊，右邊留給任務的物品
 # 側邊的電視櫃（靠右側隔間牆，面向沙發左前方）
 box('TVCabinet', X0(i + 1) - 0.5, 2.45, 0, X0(i + 1) - 0.08, 3.25, 0.5, M['light'], bevel=0.015)
 box('TV', X0(i + 1) - 0.3, 2.5, 0.55, X0(i + 1) - 0.24, 3.2, 0.98, M['dark'], bevel=0.01)
@@ -211,7 +247,7 @@ box('Sink', x0k + 0.4, RD - 0.52, 0.8, x0k + 0.9, RD - 0.14, 0.905, M['dark'])
 cyl('Faucet', x0k + 0.65, RD - 0.08, 0.9, 0.018, 0.3, M['steel'], seg=10)
 box('Stove', x0k + 1.4, RD - 0.55, 0.9, x0k + 2.0, RD - 0.12, 0.93, M['dark'], bevel=0.006)
 for dx in (0.15, 0.45): cyl('Burner', x0k + 1.4 + dx, RD - 0.33, 0.93, 0.09, 0.012, M['steel'])
-cyl('Kettle', x0k + 1.55, RD - 0.33, 0.94, 0.1, 0.16, M['steel'], r2=0.07)
+teapot(x0k + 1.55, RD - 0.33, 0.94, M['steel'], 1.6)
 box('UpperCabinet', x0k, RD - 0.36, 1.6, x1k, RD - 0.02, 2.25, M['white'], bevel=0.01)
 # 冰箱（右後角）
 box('Fridge', X0(i + 1) - 0.75, RD - 0.72, 0, X0(i + 1) - 0.1, RD - 0.05, 1.85, M['white'], bevel=0.03)

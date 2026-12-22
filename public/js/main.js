@@ -4,6 +4,7 @@ import { api, token } from './api.js';
 import { RULES, TASKS, OUTCOME, ACT_NAME, ROOM_NAME, compileProject, mission, Brain, rng } from './engine.js';
 import * as VIS from './vision.js';
 import * as ED from './scratch.js';
+import * as SFX from './sfx.js';
 import { SCENES, makeItem, roomOf, LIGHT_OF, T2_SHOTS, T2_ROOMS, T2_POSES, t2Shot, makeT2 } from './scenes.js';
 
 const $ = id => document.getElementById(id);
@@ -88,7 +89,7 @@ function useTask(id) {
   $('taskSel').value = id; ED.setClasses(Object.values(TASK.classes));
   $('studioView').hidden = isHouse(); $('houseView').hidden = !isHouse();
   $('teachHint').textContent = isHouse() ? '選房間、阿嬤的樣子和籃子。按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。' : '選一樣東西，按「連拍」後拖曳畫面，會自動拍下好幾個角度。點照片可以拿掉。';
-  stopBurst(); renderQuiz(null); $('report').innerHTML = ''; $('stage').hidden = true;
+  stopBurst(); renderQuiz(null); $('report').innerHTML = ''; $('tl').innerHTML = ''; $('live').textContent = ''; $('clock').textContent = '';
   PHOTOS = []; renderBest(); renderTeach(); checkReady();
   if (!isHouse() && STUDIO) renderShelf(); // 從題目 2 換回來時，選項要換回攝影棚的
 }
@@ -110,31 +111,25 @@ function showTab(t) {
   if (t === 'teach') { if (isHouse()) openHouse(); else openStudio(); } else leaveHouse();
   studioRun();
   if (t === 'code') openEditor();
-  if (t === 'run') { checkReady(); applyLook(); openStage(); }
+  if (t === 'run') { checkReady(); applyLook(); idleStage(); }
   save();
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
 
 /* ---------- 任務說明 ---------- */
 const BRIEF = {
-  t1: `<h2>任務：吃藥時間</h2>
-  <p>林阿嬤今年 78 歲，一個人住。醫生開了降血壓的藥給她，可是阿嬤常常忘記吃。</p>
-  <p>家裡的桌上還放著維他命、糖果、餅乾和其他東西。請你教居家機甲認出阿嬤的藥：看到藥，就提醒阿嬤吃，把藥遞給她；看到別的東西，就不要亂遞。</p>
-  <div class="medcard"><figure><img id="briefA" alt="阿嬤的藥"><figcaption><b>阿嬤的藥</b>白色藥罐、藍色蓋子，標籤寫著「林秀英」</figcaption></figure>
+  t1: `<img class="hero" src="/img/brief_t1.jpg" alt="機甲把藥遞給阿嬤"><div class="bd"><h2>吃藥時間</h2>
+  <p>林阿嬤 78 歲，一個人住，常常忘記吃降血壓的藥。請你教居家機甲認出她的藥，提醒她吃。</p>
+  <div class="medcard"><figure><img id="briefA" alt="阿嬤的藥"><figcaption><b>阿嬤的藥</b>藍色蓋子，標籤寫著「林秀英」</figcaption></figure>
   <figure><img id="briefB" alt="維他命"><figcaption><b>小心！維他命</b>長得很像，但是橘色蓋子</figcaption></figure></div>
-  <ol class="steps"><li><b>教機甲</b>　在攝影棚從不同角度拍照，教機甲分出「阿嬤的藥」「零食」「其他東西」。</li>
-  <li><b>編程式</b>　決定機甲看到什麼、信心有多少的時候要怎麼做。</li>
-  <li><b>出任務</b>　機甲每個小時巡一次家裡，先到練習場試試看。</li></ol>
-  <p class="mute">遞錯東西給阿嬤會扣很多分。不確定的時候可以先問阿嬤，但問太多次她會累。</p>`,
-  t2: `<h2>任務：阿嬤還好嗎</h2>
-  <p>林阿嬤年紀大了，有時候會跌倒。家人去上班的時候，請居家機甲每個小時看看阿嬤。</p>
-  <p>阿嬤跌倒了，要馬上呼叫家人。阿嬤坐著、站著，或是在床上休息，就不要吵她。</p>
+  <ol class="steps"><li><b>教機甲</b>幫每樣東西拍照</li><li><b>編程式</b>決定看到什麼要做什麼</li><li><b>出任務</b>先練習，再挑戰檢定</li></ol>
+  <p class="mute">遞錯東西會扣很多分。不確定可以先問阿嬤，但不能問太多次。</p></div>`,
+  t2: `<img class="hero" src="/img/brief_t2.jpg" alt="機甲看著阿嬤"><div class="bd"><h2>阿嬤還好嗎</h2>
+  <p>家人上班的時候，請居家機甲每個小時去看看阿嬤。她跌倒了，要馬上呼叫家人；她沒事，就不要吵她。</p>
   <div class="medcard"><figure><img id="briefA" alt="在床上休息"><figcaption><b>休息</b>在床上躺著</figcaption></figure>
   <figure><img id="briefB" alt="跌倒"><figcaption><b>跌倒</b>倒在地上，要呼叫家人</figcaption></figure></div>
-  <ol class="steps"><li><b>教機甲</b>　到阿嬤家，從不同角度拍阿嬤「平常」「休息」「跌倒」的樣子。</li>
-  <li><b>編程式</b>　決定機甲看到什麼、阿嬤在哪裡、信心有多少的時候要怎麼做。</li>
-  <li><b>出任務</b>　阿嬤可能在家裡任何一個地方跌倒，先到練習場試試看。</li></ol>
-  <p class="mute">沒發現阿嬤跌倒會扣很多分。沒事卻呼叫家人或一直上前詢問，也會打擾阿嬤。</p>`,
+  <ol class="steps"><li><b>教機甲</b>拍下阿嬤的各種樣子</li><li><b>編程式</b>決定看到什麼要做什麼</li><li><b>出任務</b>先練習，再挑戰檢定</li></ol>
+  <p class="mute">沒發現阿嬤跌倒會扣很多分。沒事卻呼叫家人，也會打擾她。</p></div>`,
 };
 async function openBrief() {
   $('briefBody').innerHTML = BRIEF[TASK.id]; $('brief').showModal();
@@ -253,7 +248,7 @@ function takeOne() {
   let shot; const cls = curCls();
   if (isHouse()) { const ps = STAGE.photoPose(); shot = STAGE.shootPerson(ps, shotOf(ps.s)); } else shot = STUDIO.capture();
   const vf = document.querySelector((isHouse() ? '#houseView' : '#studioView') + ' .vf'); vf.classList.remove('flash'); void vf.offsetWidth; vf.classList.add('flash');
-  PHOTOS.push({ cls, pose: shot.pose, img: shot.img, rgba: shot.rgba, n: ++photoN }); syncPhotos(); telEdit(); renderTeach();
+  SFX.play('shutter'); PHOTOS.push({ cls, pose: shot.pose, img: shot.img, rgba: shot.rgba, n: ++photoN }); syncPhotos(); telEdit(); renderTeach();
 }
 $('snap').onclick = () => { if (!camReady()) return; if (room4() <= 0) { fullMsg(); return; } takeOne(); if (!burst) embedAll(); };
 
@@ -338,7 +333,7 @@ $('quiz').onclick = async () => {
       const rs = qs.map(q => { const g = VIS.guess(q.vec, ph); return { q, g, ok: g.label === q.cls }; });
       const x = { n: ph.length, p: Math.round(100 * rs.filter(r => r.ok).length / rs.length) }, h = S.quiz[task] = S.quiz[task] || [], last = h[h.length - 1];
       if (!last || last.n !== x.n || last.p !== x.p) h.push(x); if (h.length > 8) h.splice(0, h.length - 8);
-      save(); renderQuiz(rs);
+      save(); renderQuiz(rs); SFX.play(x.p === 100 ? 'win' : x.p >= 70 ? 'ok' : 'ask');
     }
   } catch (e) { toast('考試沒有成功：' + e.message, 5000); }
   $('quiz').disabled = false; $('quiz').textContent = '考考機甲';
@@ -394,13 +389,33 @@ function openStage() {
 
 /* ---------- 3 出任務 ---------- */
 let busy = false, fast = false, runId = 0;
+// 還沒出發時，機甲先在客廳待命
+async function idleStage() { const st = await openStage(); if (!st || busy || S.tab !== 'run' || $('report').children.length) return; leaveHouse(); st.clearItems(); st.reset(); applyLook(); st.say('robot', '準備好了，隨時可以出發！'); }
+// 阿嬤會說的話：看機甲做了什麼、結果如何
+function granLine(ev, sc) {
+  const down = sc.grandma && /Fallen/.test(sc.grandma.pose), lie = sc.grandma && sc.grandma.pose === 'Lie';
+  if (sc.person) { // 題目 2
+    if (down) return ev.act === 'call' ? '謝謝你幫我找人…' : ev.act === 'ask' ? '我跌倒了，起不來…' : '有人嗎？我站不起來…';
+    if (ev.act === 'call') return '我沒事，不用打電話啦！'; if (ev.act === 'ask') return lie ? '我在休息，讓我睡一下。' : '我很好，謝謝你。'; return '';
+  }
+  if (ev.act === 'remind') return ev.out === 'right' ? '謝謝你，差點忘了吃藥！' : ev.out === 'harm' ? '這不是我的藥啊！' : '這個不能吃喔。';
+  if (ev.act === 'ask') return ev.out === 'askOver' ? '你今天問好多次了…' : '我看看，謝謝你先問我。';
+  return ev.out === 'miss' ? '我是不是忘了什麼…' : '';
+}
+const OUT_SFX = { right: 'ok', ask: 'ask', askOver: 'bad', fuss: 'bad', miss: 'bad', harm: 'bad' };
+function party() { // 通過檢定的彩紙
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const box = el('div', 'party'), C = ['#2f8f8a', '#e0703a', '#d99a1c', '#3b7dd8', '#7c6bb0'];
+  for (let i = 0; i < 70; i++) { const p = el('i'); p.style.cssText = `left:${Math.random() * 100}%;background:${C[i % 5]};animation-delay:${Math.random() * 0.7}s;animation-duration:${2 + Math.random() * 1.6}s;--r:${Math.random() * 900 - 450}deg;--x:${Math.random() * 160 - 80}px`; box.append(p); }
+  document.body.append(box); setTimeout(() => box.remove(), 4600);
+}
 function checkReady() {
   const ok = CLS.filter(c => PHOTOS.some(p => p.cls === c && p.vec)).length >= 2;
   $('need').textContent = ok ? '' : '先回到「教機甲」，至少拍兩類照片給機甲看。';
   $('goPractice').disabled = $('goExam').disabled = !ok || busy;
   return ok;
 }
-function stop() { runId++; busy = false; $('fast').hidden = true; checkReady(); }
+function stop() { runId++; busy = false; $('fast').hidden = true; $('cam').hidden = true; checkReady(); }
 const clock = h => `${h < 12 ? '早上' : h === 12 ? '中午' : '下午'} ${h > 12 ? h - 12 : h} 點`;
 const pts = n => `${n > 0 ? '+' : ''}${n}`;
 const EVT = {}, EV_IMG = {}; // 每個狀況的場景（播放用）和機甲拍到的畫面
@@ -430,35 +445,43 @@ async function start(kind) {
     api('version', { kind: 'test', project: proj, stats: ir.stats, result: { task: task.id, score: res.score, count: res.count, photos: phSaved().length } }).catch(() => {});
   }
   save();
-  $('report').innerHTML = ''; $('stage').hidden = false; $('cam').hidden = true; $('say').textContent = '出發！'; $('fast').hidden = false; $('live').textContent = '0 分'; $('clock').textContent = '';
+  $('report').innerHTML = ''; $('cam').hidden = true; $('fast').hidden = false; $('live').textContent = '0 分'; $('clock').textContent = '';
   $('camImg').hidden = kind === 'exam'; $('camBlind').hidden = kind !== 'exam';
+  $('tl').innerHTML = res.events.map(e => `<i><b></b><small>${e.hour}</small></i>`).join('');
   const st = await openStage(); if (my !== runId) return;
   if (st) { leaveHouse(); applyLook(); st.reset(); }
+  $('stage').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   let score = 0;
   for (let i = 0; i < res.events.length; i++) {
     if (my !== runId) return;
-    const ev = res.events[i], sc = EVT[ev.id];
-    $('clock').textContent = `${clock(ev.hour)}　第 ${i + 1} / ${res.events.length} 個狀況`;
-    $('cam').hidden = true; $('say').textContent = whereOf(sc);
+    const ev = res.events[i], sc = EVT[ev.id], dot = $('tl').children[i], quick = () => fast;
+    $('clock').textContent = `${clock(ev.hour)}　${ROOM_NAME[(sc.spot || '').replace('Spot_', '')] || ''}`;
+    $('cam').hidden = true; dot.className = 'now'; if (!quick()) SFX.play('go');
+    if (st) { st.say('gran'); st.say('robot', esc(whereOf(sc))); }
     const see = () => {
+      if (!quick()) SFX.play('scan');
       $('cam').hidden = false; if (kind !== 'exam') $('camImg').src = imgOf(ev.id);
-      $('say').innerHTML = `我看到：${ev.label ? task.classes[ev.label] : '不知道'}<small>信心 ${ev.conf}</small>`;
+      $('camSee').innerHTML = `<b>${ev.label ? task.classes[ev.label] : '不知道'}</b><span class="cf"><i style="width:${ev.conf}%"></i></span><small>信心 ${ev.conf}</small>`;
+      if (st) st.say('robot', ev.label ? `我看到${task.classes[ev.label]}` : '我看不出來');
     };
     const act = () => {
-      score += ev.pts; $('live').textContent = `${score} 分`;
-      $('say').innerHTML = `${esc(ev.say || ACT_NAME[ev.act])}<small><span class="chip ${ev.out}">${OUTCOME[ev.out]}　${pts(ev.pts)}</span></small>`;
+      score += ev.pts; $('live').textContent = `${score} 分`; dot.className = ev.out; if (!quick()) SFX.play(ev.act === 'call' && ev.out === 'right' ? 'call' : OUT_SFX[ev.out]);
+      if (st) { st.say('robot', `${esc(ev.say || ACT_NAME[ev.act])}<br><span class="chip ${ev.out}">${OUTCOME[ev.out]}　${pts(ev.pts)}</span>`); st.say('gran', granLine(ev, sc)); }
     };
     if (st) { st.pov = $('pov').checked; await st.playEvent({ ...sc, act: ev.act, out: ev.out }, { fast, onSee: see, onAct: act }); }
     else { see(); await new Promise(r => setTimeout(r, fast ? 60 : 900)); act(); await new Promise(r => setTimeout(r, fast ? 60 : 900)); }
   }
   if (my !== runId) return;
-  $('fast').hidden = true; $('cam').hidden = true; $('say').textContent = '任務結束';
-  if (st) { st.home(true); st.clearItems(); }
+  $('fast').hidden = true; $('cam').hidden = true;
+  if (st) { st.home(true); st.clearItems(); st.setFace(res.score >= RULES.PASS ? 'happy' : 'sad'); st.say('robot', res.score >= RULES.PASS ? '任務完成！' : '我還要再學一下…'); }
+  SFX.play(res.score >= RULES.PASS ? 'win' : 'bad'); if (kind === 'exam' && res.score >= RULES.PASS) party();
   busy = false; checkReady(); report(kind, res, task); if (kind === 'exam') renderBest();
 }
 $('goPractice').onclick = () => start('practice');
 $('goExam').onclick = () => start('exam');
 $('fast').onclick = () => { fast = true; $('fast').hidden = true; };
+const sndLabel = () => { $('snd').textContent = SFX.isOn() ? '音效：開' : '音效：關'; };
+$('snd').onclick = () => { SFX.toggle(); sndLabel(); }; sndLabel();
 
 function imgOf(id) { if (EV_IMG[id]) return EV_IMG[id]; const p = PHOTOS.find(x => 'p' + x.n === id); return p ? p.img : ''; }
 // 練習場：題目 1 在那間房間的桌上放一樣東西；題目 2 阿嬤在家裡某個地方（可能是沒拍過的地方）。機甲靠近用相機看
@@ -482,16 +505,20 @@ function report(kind, res, task) {
   const verdict = kind === 'exam' ? `<b style="color:${res.score >= RULES.PASS ? 'var(--good)' : 'var(--bad)'}">${res.score >= RULES.PASS ? '通過檢定！' : '還沒通過，調整後再來一次。'}</b>` : '<b>練習場報告</b>';
   box.append(el('div', 'sum', `<div class="score">${res.score}<small> 分</small></div><div>${verdict}<div class="counts">${counts}</div></div>`));
   if (res.err || res.warn) box.append(el('div', 'note', esc(res.err || res.warn)));
-  for (const ev of res.events) {
-    const row = el('div', 'ev'), chip = `<span class="chip ${ev.out}">${OUTCOME[ev.out]}　${pts(ev.pts)}</span>`;
-    const seen = `${ev.label ? task.classes[ev.label] : '不知道'}（信心 ${ev.conf}）`, where = ev.room ? `在${ROOM_NAME[ev.room]}，` : '';
-    if (kind === 'exam') { row.style.gridTemplateColumns = '1fr'; row.innerHTML = `<div>${chip}　${clock(ev.hour)}：${where}機甲看成<b>${seen}</b>，所以${ACT_NAME[ev.act]}。</div>`; box.append(row); continue; }
+  const grid = el('div', 'rgrid'), det = el('div', 'rdet'); box.append(grid, det);
+  const show = (ev, card) => {
+    for (const c of grid.children) c.classList.toggle('on', c === card);
+    const seen = `${ev.label ? task.classes[ev.label] : '不知道'}（信心 ${ev.conf}）`, where = ev.room ? `在${ROOM_NAME[ev.room]}` : '';
+    if (kind === 'exam') { det.innerHTML = `<div>${clock(ev.hour)}${where}，機甲看成<b>${seen}</b>，所以${ACT_NAME[ev.act]}。</div>`; return; }
     const good = ev.label === ev.truth;
-    const near = good ? '' : `<div class="near">機甲覺得它最像這幾張照片：${ev.near.map(n => `<span><img src="${imgOf(n.id)}" alt="">${task.classes[n.cls]}</span>`).join('')}</div>`;
-    row.innerHTML = `<img class="big" src="${imgOf(ev.id)}" alt="這次的狀況">
-      <div>${chip}<div>${where}其實是<b>${task.classes[ev.truth]}</b>，機甲看成<b style="color:${good ? 'var(--good)' : 'var(--bad)'}">${seen}</b>，所以${ACT_NAME[ev.act]}。</div>${near}</div>`;
-    box.append(row);
+    det.innerHTML = `<div>${clock(ev.hour)}${where}，其實是<b>${task.classes[ev.truth]}</b>，機甲看成<b style="color:${good ? 'var(--good)' : 'var(--bad)'}">${seen}</b>，所以${ACT_NAME[ev.act]}。</div>
+      ${good ? '' : `<div class="near">機甲覺得它最像這幾張照片：${ev.near.map(n => `<span><img src="${imgOf(n.id)}" alt="">${task.classes[n.cls]}</span>`).join('')}</div>`}`;
+  };
+  for (const ev of res.events) {
+    const c = el('button', 'rc ' + ev.out, `${kind === 'exam' ? '' : `<img src="${imgOf(ev.id)}" alt="">`}<span>${clock(ev.hour)}</span><b>${ACT_NAME[ev.act]}</b><span class="chip ${ev.out}">${OUTCOME[ev.out]} ${pts(ev.pts)}</span>`);
+    c.onclick = () => show(ev, c); grid.append(c);
   }
+  const k = Math.max(0, res.events.findIndex(e => e.pts < 0)); show(res.events[k], grid.children[k]);
 }
 
 init();
