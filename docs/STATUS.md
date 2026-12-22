@@ -19,6 +19,13 @@ PLAN.md 是最早的規劃書。之後依使用者的回饋，辨識改成「在
 - 上眼皮要用正圓弧，否則閉眼時眼球會凸出來。`stage3d.js` 用節點名稱判斷新角色（granny_sock、grandpa_AgedSkinFeet、grandpa_watch）。
 - 下一步：阿公認可 → 門口訪客（每人獨立雕）→ 重建 t2、t3、t4 檢定資料、簡報圖、難度檢查 → 合併到 `main`。題目 5 等換完再做。
 
+### 題目 3 的五位訪客（2026-12-22 雕完，等使用者看過）
+- 每人一組獨立檔案：`tools/cast/people/{son,dau,courier,man,woman}.c`（形狀）＋`.py`（膚色、頭髮、五官、姿勢、手上的東西）；`kit.h` 只是工具，沒有長相。不可拿一個人改成另一個人。
+- 產生：`python3 person.py 名字` → `people/名字.glb`，會印落地高度和手臂陷入量；看圖：`python3 people/view.py 名字 打扮1,打扮2 頭高` → `out/名字.jpg`。
+- 節點 `姿勢__零件`。長袖（Sleeves）是一整件，穿長袖時不顯示 Shirt；戴帽子時 Hair 換成 HairCap（壓扁的頭髮）；規則在 `stage3d.js` 的 `visitor()`。陌生男 man_a、陌生女 wom_b 用新姿勢 `folder`。
+- 已放進本分支的 `public/models/people/`，門口情境都演過。
+- 使用者看過之後：依序重建 t2、t3、t4 檢定資料與簡報圖 → 難度把關 → 縮小檔案 → 併回 `main`。
+
 ## 學生的流程
 1. **任務說明**：每一題第一次進來會跳出故事、任務清單和說明卡（題目 1：阿嬤的藥 vs. 長得很像的維他命；題目 2：在床上休息 vs. 跌倒）。
 2. **教機甲（拍照）**

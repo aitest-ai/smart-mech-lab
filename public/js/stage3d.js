@@ -344,7 +344,8 @@ export async function createStage(container) {
   function visitor(id) { // 換成某一種打扮；沒給就收起來
     for (const w in people) people[w].root.visible = false; visitorOn = null;
     const L = LOOKS[id], P = L && people[L.who]; if (!P) return;
-    for (const { o, pose, part } of P.parts) o.visible = pose === L.pose && (PARTS_ALWAYS.includes(part) || L.on.includes(part));
+    const on = L.on, hat = on.includes('Cap') || on.includes('Helmet'), show = p => p === 'HairCap' ? hat : p === 'Hair' ? !hat || !P.parts.some(q => q.part === 'HairCap') : p === 'Shirt' ? !on.includes('Sleeves') : PARTS_ALWAYS.includes(p) || on.includes(p); // 戴帽子換成壓扁的頭髮；長袖是一整件
+    for (const { o, pose, part } of P.parts) o.visible = pose === L.pose && show(part);
     for (const k in P.mats) { const [m, c] = P.mats[k]; if (L.col[k]) m.color.set(L.col[k]); else m.color.copy(c); }
     P.root.visible = true; P.root.updateMatrixWorld(true); visitorOn = P;
   }

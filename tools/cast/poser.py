@@ -128,4 +128,4 @@ def ground(p,y=0.):p.T[1]+=y-low(p,'all');return p
 
 def lowest_part(p):
     v=p.verts(np.arange(len(V_)));i=np.argsort(v[:,1])[:40];return [(MT[TAG[k]],names[W_[k].argmax()],round(v[k,1]*1000)) for k in i[::13]]
-exec(open('poses.py').read())
+if 'NOPOSES' not in globals():exec(open('poses.py').read())
