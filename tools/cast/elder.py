@@ -13,10 +13,10 @@ def at(k,p): p=np.ascontiguousarray(p,np.float32);o=np.zeros(len(p),np.float32);
 def grad(k,p,e=.0012): g=np.stack([at(k,p+np.eye(3)[i]*e)-at(k,p-np.eye(3)[i]*e) for i in range(3)],1);return g/np.maximum(np.linalg.norm(g,axis=1,keepdims=True),1e-9)
 rgb=lambda h:np.array([int(h[i:i+2],16)/255 for i in(1,3,5)]);lin=lambda c:np.where(c<=.04045,c/12.92,((np.maximum(c,0)+.055)/1.055)**2.4)
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
-OY=.185;d7=np.array([.70710678,-.70710678,0]);S0=np.array([.146,1.098,-.012]);UA,FA,HS=.232,.212,1.14
+OY=.185;d7=np.array([.70710678,-.70710678,0]);S0=np.array([.146,1.098,-.012]);UA,FA,HS=.232,.212,1.30
 # ---------- 骨架（站直、手臂往下 45 度） ----------
 J=dict(root=[0,0,0],hips=[0,.79,-.006],spine=[0,.865,-.006],spine2=[0,.95,-.010],chest=[0,1.04,-.016],neck=[0,1.145,-.018],head=[0,1.238,-.008],clav=[.028,1.108,-.010],arm=S0,
- fore=S0+d7*UA,hand=S0+d7*(UA+FA)+[0,0,.010],thigh=[.080,.755,-.004],shin=[.082,.415,.004],foot=[.086,.082,-.012],toe=[.098,.022,.085])
+ fore=S0+d7*UA,hand=S0+d7*(UA+FA)+[0,0,.010],thigh=[.080,.755,-.004],shin=[.078,.415,.004],foot=[.085,.082,-.012],toe=[.098,.022,.085])
 J={k:np.array(x,float) for k,x in J.items()}
 J['f1']=J['hand']+d7*.066*HS;J['f2']=J['hand']+d7*.086*HS;J['th1']=J['hand']+d7*.020*HS+[0,0,.022*HS]
 E=np.array([.0410,1.1490+OY,.0895]);ER=np.array([.0185,.0190,.0215])
@@ -56,7 +56,7 @@ def make_hair():
     D=lambda az,y:np.array([np.sin(az)*np.sqrt(max(0,1-max(y,0)**2)),y,np.cos(az)*np.sqrt(max(0,1-max(y,0)**2))])
     for sd,n,lay in((-1,17,0),(-1,12,1),(1,13,0),(1,9,1)):                     # 前面：從左側分線往兩邊撥
         for i in range(n):
-            u=np.clip((i+.5*lay)/(n-1),0,1);th=.47+1.38*u;S=np.array([.27,np.sin(th),np.cos(th)*.96])
+            u=np.clip((i+.5*lay)/(n-1),0,1);th=.47+1.38*u;S=np.array([.27+sd*.035,np.sin(th),np.cos(th)*.96])
             if sd<0: M=D(-.58-.68*u,.36+.48*u);E_=D(-1.64-.30*u,-.215-.36*u**1.5)
             else: M=D(.84+.50*u,.27+.50*u);E_=D(1.64+.30*u,-.215-.36*u**1.5)
             if lay:E_=E_+[0,rs.uniform(.02,.14),0]
@@ -121,7 +121,7 @@ def part_w(k,v,f):
     if k==9: return smooth(cloth_w(v),f,3)
     if k==2:
         W=np.zeros((n,NB));arm_w(v,W,np.ones(n));p=v.copy();p[:,0]=x;p-=J['hand'];a=p@d7/HS;c=p[:,2]/HS;b=(p@np.array([-.7071,-.7071,0]))/HS
-        A=np.array([.016,.006,.020]);B=np.array([.062,.018,.049]);q=np.c_[a,b,c];d=B-A;t=np.clip((q-A)@d/(d@d),0,1);dt=np.linalg.norm(q-A-t[:,None]*d,axis=1)-.0105;w=ss(.006,-.001,dt)*ss(.10,.45,t)*(a>0)*ss(.0225,.030,c+.10*(a-.06)*-1)
+        A=np.array([.014,.005,.017]);B=np.array([.070,.0098,.0440]);q=np.c_[a,b,c];d=B-A;t=np.clip((q-A)@d/(d@d),0,1);dt=np.linalg.norm(q-A-t[:,None]*d,axis=1)-.0105;w=ss(.006,-.001,dt)*ss(.10,.45,t)*(a>0)*ss(.0225,.030,c+.10*(a-.06)*-1)
         o=np.zeros((n,NB))
         for s,qq in(('_l',1),('_r',-1)): o[:,bi['th1'+s]]=(v[:,0]*qq>0)
         W=W/W.sum(1,keepdims=True);W=W*(1-w[:,None])+o*w[:,None];return smooth(W,f,2)
@@ -147,7 +147,7 @@ def ao(v,n,only=None):
 def noise(v,f): return (np.sin(v@np.array([f,f*.7,f*1.3])+2*np.sin(v@np.array([f*.6,f*1.1,-f*.5])))+np.sin(v@np.array([-f*1.4,f*.9,f*.8])))/2
 # ---------- 零件 ----------
 SK='#f4c9a9'
-P={0:('AgedSkin',SK,.0012,38000,([-.15,1.07,-.16],[.15,1.52,.17])),1:('hair','#d9d6d2',.0021,18000,([-.17,1.2,-.18],[.17,1.54,.15])),2:('AgedSkin',SK,.0021,10000,([.15,.6,-.08],[.62,1.08,.09])),
+P={0:('AgedSkin',SK,.0012,38000,([-.15,1.07,-.16],[.15,1.52,.17])),1:('hair','#d9d6d2',.0018,24000,([-.17,1.2,-.18],[.17,1.54,.15])),2:('AgedSkin',SK,.0015,17000,([.15,.6,-.08],[.66,1.08,.09])),
  4:('blouse','#ffffff',.0030,11000,([-.34,.68,-.18],[.34,1.2,.18])),5:('pants','#4b4a60',.0032,7500,([-.2,.08,-.18],[.2,.82,.16])),6:('sock','#e9e4da',.0025,2600,([0,-.01,-.10],[.16,.19,.17])),7:('shoes','#a8575c',.0021,3600,([0,-.01,-.10],[.17,.14,.18])),8:('shoes','#6d4a44',.0026,1600,([0,-.01,-.10],[.17,.03,.19])),
  9:('trim','#f3e6d8',.0014,5000,([-.15,1.0,-.15],[.15,1.2,.15])),10:('brow','#a9a29d',.0011,900,([-.09,1.35,.04],[.09,1.39,.13])),11:('jade','#5fa987',.0014,1400,([.38,.76,-.06],[.5,.89,.06]))}
 prim={};
@@ -175,7 +175,7 @@ def skincol(k,v):
         rs=np.random.RandomState(5)
         for _ in range(7): az=rs.uniform(.5,1.2);p=[.105*np.sin(az),rs.uniform(1.09,1.19),.11*np.cos(az)];C=mx(C,'#c48a66',.30*bl(p,[rs.uniform(.002,.0042)]*3)*(v[:,0]*rs.choice([-1,1])>0))
     else:
-        t=(np.c_[np.abs(v[:,0]),v[:,1:]]-J['hand'])@d7;C=mx(C,'#de9078',.34*ss(.075,.135,t)+.16*np.exp(-((t-.078)/.012)**2));C=mx(C,'#dd9a7c',.25*np.exp(-((t+FA)/.028)**2)*ss(.01,-.02,v[:,2]-J['fore'][2]))
+        t=(np.c_[np.abs(v[:,0]),v[:,1:]]-J['hand'])@d7;C=mx(C,'#de9078',.34*ss(.095,.165,t)+.18*np.exp(-((t-.086)/.012)**2));C=mx(C,'#dd9a7c',.25*np.exp(-((t+FA)/.028)**2)*ss(.01,-.02,v[:,2]-J['fore'][2]))
     return C
 for k,(mt,col,h,tri,(lo,hi)) in P.items():
     lo,hi=np.array(lo,float),np.array(hi,float);hh=.010;n=np.ceil((hi-lo)/hh).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,lo.astype(np.float32),hh,*map(int,n),o);q=np.argwhere(o<hh*1.3);a=lo+(q.min(0)-1)*hh;b=lo+(q.max(0)+1)*hh

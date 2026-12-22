@@ -42,7 +42,21 @@ F eHead(V p0){V p=v(p0.x,p0.y-OY,p0.z-.006f);V a=v(fabsf(p.x),p.y,p.z);
    d=smin(d,er,.0055f);}
   V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.085f,-.022f),v(0,1.265f,-.004f),.050f,.046f),.024f);
   d=smin(d,cone(n,v(.012f,1.125f,.020f),v(.040f,1.235f,-.006f),.010f,.014f),.022f);return d;}
-F eLeg(V a){float d=cone(a,v(.078f,.76f,-.004f),v(.082f,.415f,.004f),.084f,.066f);d=smin(d,cone(a,v(.082f,.415f,.004f),v(.086f,.10f,-.010f),.064f,.055f),.03f);return d;}
+// 橢圓截面的肢段：表格每列 {沿骨頭的位置, 中心1, 中心2, 半徑1, 半徑2}，中間用平滑曲線接起來
+static float limb(float t,float u,float w,const float T[][5],int n){int i=0;while(i<n-2&&t>T[i+1][0])i++;float q[5];float f=cl((t-T[i][0])/(T[i+1][0]-T[i][0]),0,1);
+  for(int k=1;k<5;k++){float p0=T[i?i-1:0][k],p1=T[i][k],p2=T[i+1][k],p3=T[i<n-2?i+2:n-1][k];q[k]=.5f*(2*p1+(p2-p0)*f+(2*p0-5*p1+4*p2-p3)*f*f+(3*p1-p0-3*p2+p3)*f*f*f);}
+  float a=(u-q[1])/q[3],b=(w-q[2])/q[4],l=sqrtf(a*a+b*b);float g=sqrtf(a*a/(q[3]*q[3])+b*b/(q[4]*q[4]));return g<1e-5f?-mn(q[3],q[4]):l*(l-1)/g;}
+static const float TA[][5]={{-.02f,0,0,.042f,.041f},{.05f,0,.001f,.041f,.043f},{.115f,.001f,.002f,.0365f,.0400f},{.180f,0,0,.0315f,.0345f},{.228f,0,-.003f,.0290f,.0330f},{.262f,.0010f,.001f,.0305f,.0360f},{.305f,.0010f,.002f,.0280f,.0335f},{.360f,0,.001f,.0220f,.0270f},{.408f,0,0,.0170f,.0218f},{.440f,0,0,.0152f,.0205f},{.470f,0,0,.0150f,.0215f}};
+// y 由上到下（t=-y）：大腿前側飽滿、膝蓋收、小腿肚在後面、褲管自然垂下
+static const float TL_[][5]={{-.80f,.074f,-.006f,.080f,.090f},{-.72f,.078f,-.002f,.081f,.086f},{-.62f,.078f,.004f,.074f,.079f},{-.52f,.077f,.007f,.066f,.070f},{-.44f,.077f,.008f,.0590f,.0610f},{-.39f,.078f,.004f,.0560f,.0585f},{-.31f,.080f,-.008f,.0560f,.0610f},{-.22f,.082f,-.010f,.0530f,.0580f},{-.14f,.084f,-.009f,.0510f,.0560f},{-.08f,.086f,-.008f,.0520f,.0570f}};
+F eHand(V p,V w,V d){V n=v(d.y,-d.x,0);V q=sub(p,w);V l=v(dot(q,d),dot(q,n),q.z);if(l.x>.19f||l.x<-.08f)return mx(.02f,len(q)-.20f);
+  float r=ell(l,v(.044f,-.0005f,-.0005f),v(.047f,.0120f,.0335f));r=smin(r,cone(l,v(.012f,.005f,.012f),v(.040f,.0065f,.0225f),.0120f,.0105f),.012f);r=smin(r,cone(l,v(.012f,.003f,-.012f),v(.050f,.003f,-.022f),.0115f,.0090f),.012f);
+  static const float zs[4]={.0250f,.0083f,-.0083f,-.0238f},k0[4]={.080f,.084f,.080f,.072f},ln[4]={.064f,.071f,.066f,.051f},rr[4]={.0083f,.0086f,.0081f,.0071f};
+  for(int i=0;i<4;i++){float L=ln[i],R=rr[i],sp=1+.10f*(i==0||i==3);V A=v(k0[i]-.010f,-.0015f,zs[i]*.97f),B=v(k0[i]+L*.42f,.0010f,zs[i]*1.06f*sp),C=v(k0[i]+L*.74f,.0065f,zs[i]*1.09f*sp),D=v(k0[i]+L,.0135f,zs[i]*1.08f*sp);
+    float f=smin(cone(l,A,B,R*1.05f,R*.93f),cone(l,B,C,R*.95f,R*.84f),.002f);f=smin(f,cone(l,C,D,R*.86f,R*.70f),.002f);f=smin(f,sph(l,v(B.x,B.y-.0008f,B.z),R*.99f),.003f);r=smin(r,f,.0055f);r=smin(r,sph(l,v(k0[i],-.0055f,zs[i]*.99f),.0068f),.007f);}
+  V A=v(.016f,.006f,.020f),B=v(.048f,.0105f,.0430f),C=v(.071f,.0125f,.0530f),D=v(.090f,.0125f,.0570f);float t=smin(cone(l,A,B,.0125f,.0098f),cone(l,B,C,.0100f,.0088f),.003f);t=smin(t,cone(l,C,D,.0090f,.0070f),.003f);return smin(r,t,.0085f);}
+F eLegOld(V a){float d=cone(a,v(.078f,.76f,-.004f),v(.082f,.415f,.004f),.084f,.066f);d=smin(d,cone(a,v(.082f,.415f,.004f),v(.086f,.10f,-.010f),.064f,.055f),.03f);return d;}
+F eLeg(V a){return limb(-a.y,a.x,a.z,TL_,10);}
 F eFoot(V q){ // q：腳的座標，原點在腳踝正下方地面
   float d=ell(q,v(0,.040f,.060f),v(.040f,.036f,.098f));d=smin(d,ell(q,v(-.004f,.034f,.108f),v(.041f,.028f,.052f)),.03f);d=smin(d,ell(q,v(0,.045f,-.022f),v(.031f,.045f,.036f)),.035f);d=smin(d,cone(q,v(0,.085f,-.004f),v(0,.20f,-.002f),.034f,.037f),.045f);d=smin(d,ell(q,v(0,.066f,.040f),v(.030f,.034f,.050f)),.03f);return smax(d,.0115f-q.y,.006f);}
 F eSole(V q){float w=sqrtf(q.x*q.x+(q.z+.026f)*(q.z+.026f))-.040f,t=sqrtf(q.x*q.x*.93f+(q.z-.116f)*(q.z-.116f))-.050f;return smin(w,t,.13f);}
@@ -51,15 +65,24 @@ F elder(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(eS,mul(eD,UA)),wr=add(e
   case 0:return smax(eHead(p),1.085f-p.y,.004f);
   case 1:{V h=v(p.x,p.y-OY,p.z-.006f);float az=atan2f(fabsf(h.x),h.z+.02f);
     float up=ell(h,v(0,1.186f,-.020f),v(.1165f,.1150f,.1245f)),n=sqrtf(h.x*h.x/(.1165f*.1165f)+(h.z+.020f)*(h.z+.020f)/(.1245f*.1245f));float lo=(n-1+.10f*mx(0,1.186f-h.y)/.1f)*.118f;float sk=h.y>1.186f?up:lo;
-    float yl=1.240f-.030f*ss(.35f,.85f,az)-.057f*ss(.70f,1.22f,az)-.080f*ss(1.68f,1.98f,az);sk=smax(sk,yl-h.y,.016f);sk=smax(sk,-ell(h,v(0,1.12f,-.012f),v(.100f,.085f,.105f)),.006f);return curls(p,sk);}
-  case 2:{float d=cone(a,eS,el,.041f,.034f);d=smin(d,ell(a,add(eS,mul(eD,.17f)),v(.041f,.041f,.038f)),.03f);d=smin(d,cone(a,el,wr,.0325f,.0215f),.014f);d=smin(d,ell(a,add(el,mul(eD,.055f)),v(.0355f,.0355f,.033f)),.025f);d=smin(d,hand(a,wr,eD,1.14f,0),.014f);return smax(d,.075f-dot(sub(a,eS),eD),.004f);}
+    float yl=1.240f-.030f*ss(.35f,.85f,az)-.057f*ss(.70f,1.22f,az)-.080f*ss(1.68f,1.98f,az);sk=smax(sk,yl-h.y,.016f);sk=smax(sk,-ell(h,v(0,1.12f,-.012f),v(.100f,.085f,.105f)),.006f);float d=curls(p,sk);
+    float x0=.0325f+.0012f*sinf(h.z*95),R=sqrtf(h.x*h.x+(h.y-1.186f)*(h.y-1.186f)+(h.z+.016f)*(h.z+.016f))-.1125f;float w=.0018f+.16f*mx(0,R)-.012f*ss(.0f,-.035f,h.z);   // 分線：看得到頭皮
+    if(h.y>1.2f&&w>-.01f)d=smax(d,(w-fabsf(h.x-x0))*.95f,.0085f);return d;}
+  case 2:{V q2=sub(a,eS);float t=dot(q2,eD),n=q2.x*(-.7071f)+q2.y*(-.7071f);float d=limb(t,n,a.z-(-.012f+(t>UA?(t-UA)/FA*.010f:0)),TA,11);d=smax(d,t-(UA+FA+.012f),.010f);
+    d=smin(d,ell(a,v(el.x-.004f,el.y-.004f,el.z-.0265f),v(.0125f,.0125f,.0090f)),.012f);                        // 手肘骨
+    d=smin(d,ell(a,add(wr,v(.0095f-.012f,.0095f+.012f,-.0150f)),v(.0062f,.0062f,.0055f)),.007f);                 // 手腕外側的小骨頭
+    d=smin(d,eHand(a,wr,eD),.012f);return smax(d,.075f-t,.004f);}
   case 4:{float t=dot(sub(a,eS),eD),y=p.y,ang=atan2f(p.x,p.z);float d=eTorso(a)-.0125f;
-    float B=ell(a,v(0,.70f,0),v(.176f,.14f,.142f));d=smin(d,smax(B,y-.80f,.03f),.06f);        // 下襬寬鬆
+    float B=ell(a,v(0,.70f,.004f),v(.178f,.14f,.152f));d=smin(d,smax(B,y-.80f,.03f),.06f);        // 下襬寬鬆
     d-=.0034f*sinf(ang*9+2.0f*sinf(y*9))*ss(.86f,.70f,y);d-=.0022f*sinf(y*80+3*sinf(ang*2+1))*ss(.98f,.90f,y)*ss(.80f,.88f,y)*ss(.05f,.10f,a.x);d-=.0024f*sinf((p.y*.8f-a.x)*100)*ss(.07f,.13f,a.x)*ss(.95f,1.05f,y);
     d-=.0022f*ss(.0155f,.0135f,a.x)*ss(0,.02f,p.z);                                             // 門襟
-    float sl=cone(a,eS,add(eS,mul(eD,.20f)),.056f,.066f)-.0022f*sinf(t*85+a.z*40);sl=smax(sl,t-.186f,.007f);sl=smax(sl,-cone(a,add(eS,mul(eD,.150f)),add(eS,mul(eD,.3f)),.056f,.061f),.004f);d=smin(d,sl,.034f);
+    float sl=cone(a,eS,add(eS,mul(eD,.20f)),.054f,.061f)-.0022f*sinf(t*85+a.z*40);sl=smax(sl,t-.186f,.007f);sl=smax(sl,-cone(a,add(eS,mul(eD,.150f)),add(eS,mul(eD,.3f)),.051f,.056f),.004f);d=smin(d,sl,.034f);
     d=smax(d,.708f+.004f*cosf(ang*2)-y,.008f);d=smax(d,-cone(p,v(0,1.158f,.002f),v(0,1.26f,.016f),.060f,.080f),.006f);return d;}
-  case 5:{float d=eTorso(a)-.006f;d=smax(d,.70f-a.y,.03f);float L=eLeg(a);L-=.0026f*sinf(a.y*70+a.z*28+a.x*20)*ss(.45f,.60f,a.y)+.0030f*sinf(a.y*105+a.z*35)*ss(.24f,.13f,a.y);d=smin(d,L,.026f);d=smax(d,a.y-.80f,.01f);d=smax(d,.098f-a.y,.006f);return smax(d,-cone(a,v(.086f,.06f,-.010f),v(.0855f,.15f,-.009f),.050f,.048f),.004f);}
+  case 5:{float d=eTorso(a)-.006f;d=smax(d,.70f-a.y,.03f);float L=eLeg(a);float ag=atan2f(a.x-.080f,a.z);
+    L-=.0022f*sinf(a.y*75+2.2f*sinf(ag+.6f)+1.5f*ag)*ss(.30f,.37f,a.y)*ss(.50f,.43f,a.y)*(.55f-.45f*cosf(ag));                      // 膝蓋後側的皺摺
+    L-=.0030f*sinf(a.y*95+1.3f*sinf(ag*2)+ag)*ss(.20f,.12f,a.y);L-=.0022f*sinf(a.y*60-a.x*55)*ss(.62f,.70f,a.y)*ss(.0f,.05f,a.z);      // 褲腳堆疊、鼠蹊
+    L-=.0016f*expf(-((a.x-.080f)/.006f)*((a.x-.080f)/.006f))*ss(0,.03f,a.z)*ss(.66f,.55f,a.y);                                        // 褲子前面的摺線
+    d=smin(d,L,.026f);d=smax(d,a.y-.80f,.01f);d=smax(d,.098f-a.y,.006f);return smax(d,-smax(eLeg(a)+.0060f,a.y-.150f,.01f),.003f);}
   case 6:return smax(eFoot(q),q.y-.17f,.004f);
   case 7:{float f=eFoot(q);float d=shell(f,.0055f,.0040f);d=smax(d,.045f-q.z+.35f*(q.y-.03f),.005f);d=smax(d,.012f-q.y,.003f);return d;}          // 拖鞋鞋面
   case 8:return smax(eSole(q)-.001f,fabsf(q.y-.0085f)-.0085f,.005f);
@@ -68,7 +91,7 @@ F elder(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(eS,mul(eD,UA)),wr=add(e
     float y0=1.158f;float R=.108f+.012f*ss(0,.06f,p.z);d=smax(d,sqrtf(p.x*p.x+(p.z-.004f)*(p.z-.004f)+(p.y-y0)*(p.y-y0))-R,.006f);d=smax(d,.058f-n,.003f);
     float gap=.004f+.55f*mx(0,1.128f-p.y);d=smax(d,(p.z>0?gap:-1.f)-a.x,.005f);return d;}
   case 10:{V h=v(a.x,p.y-OY,p.z-.006f);float hd=eHead(p);float t=cl((h.x-.020f)/.048f,0,1),yc=1.1815f+.0085f*sinf(3.1f*powf(t,.8f))-.006f*t,w=.0040f*(1-.55f*t);float q2=sqrtf((h.y-yc)*(h.y-yc)+(hd-.0004f)*(hd-.0004f)*1.6f+powf(mx(0,fabsf(h.x-.044f)-.024f),2));return p.z<0?1:q2-w-.0005f*sinf(h.x*900+h.y*500);}
-  case 11:{if(p.x<0)return 1;V c=add(eS,mul(eD,UA+FA-.030f));c.z=-.004f;V d=sub(a,c);float t=dot(d,eD);V r=sub(d,mul(eD,t));float n=len(r);return sqrtf((n-.0310f)*(n-.0310f)+t*t)-.0046f;}
+  case 11:{if(p.x<0)return 1;V c=add(eS,mul(eD,UA+FA-.030f));c.z=-.004f;V d=sub(a,c);float t=dot(d,eD);V r=sub(d,mul(eD,t));float n=len(r);return sqrtf((n-.0290f)*(n-.0290f)+t*t)-.0043f;}
   }return 1;}
 void egrid(int part,const float*o,float h,int nx,int ny,int nz,float*out){
 #pragma omp parallel for schedule(dynamic)
