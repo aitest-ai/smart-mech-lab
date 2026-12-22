@@ -37,8 +37,9 @@ def shell(q):
     q=np.asarray(q,float);n=np.linalg.norm(q)
     if q[1]>=0:return q/n
     h=np.hypot(q[0],q[2]);z=1+.05*q[1];return np.array([q[0]/h*z,q[1],q[2]/h*z])
+SIDE_L=[]   # 每一束屬於分線的哪一邊（0＝後面）
 def make_hair():
-    rs=np.random.RandomState(6);A=[]
+    rs=np.random.RandomState(6);A=[];SIDE_L.clear()
     def add(P,r0,cut,prof=(.5,.85,1,.90,.62,.30)):
         P=np.array(P);u=np.linspace(0,len(P)-1,19);P=np.stack([np.interp(u,range(len(P)),P[:,k]) for k in range(3)],1);f=np.linspace(0,1,19);ax=(P-HC)*[1,0,1];ax/=np.linalg.norm(ax,axis=1,keepdims=True)+1e-6
         P=P-ax*(cut*ss(.72,1,f))[:,None];A.append(np.c_[P,r0*np.interp(f,[0,.12,.45,.80,.93,1],prof)*rs.uniform(.93,1.07)])
@@ -52,7 +53,7 @@ def make_hair():
                 p=HC+d*HR+nn*(off+.0035*np.sin(4.2*ph+w0+1.2)*ss(.5,1.2,ph)+.006*np.exp(-((ph-.75)/.5)**2));aa=np.arctan2(p[0],p[2]+.014);P.append([*p])
                 if p[1]<yend(aa)+sh:break
             if abs(aa)<1.76:continue
-            add(P,r0,.0075)
+            add(P,r0,.0075);SIDE_L.append(0)
     D=lambda az,y:np.array([np.sin(az)*np.sqrt(max(0,1-max(y,0)**2)),y,np.cos(az)*np.sqrt(max(0,1-max(y,0)**2))])
     for sd,n,lay in((-1,17,0),(-1,12,1),(1,13,0),(1,9,1)):                     # 前面：從左側分線往兩邊撥
         for i in range(n):
@@ -64,17 +65,18 @@ def make_hair():
             for f in np.linspace(0,1,60):
                 q=shell((1-f)**2*S+2*f*(1-f)*M*1.12+f*f*E_);nn=q/np.linalg.norm(q);lift=(.0085 if sd<0 else .006)*np.sin(np.pi*min(1,f*1.25))**1.0*(1-.35*u)
                 P.append(HC+q*HR+nn*((-.0045 if lay==0 else .0005)+lift*(f<.8)+.0022*np.sin(7*f+w0))+np.array([0,.0030*np.sin(6*f+w0),0]))
-            add(P,.0125 if lay==0 else .0105,.0060,(.45,.85,1,.88,.58,.25))
+            add(P,.0125 if lay==0 else .0105,.0060,(.45,.85,1,.88,.58,.25));SIDE_L.append(sd)
     return np.array(A,np.float32)
 cu=make_hair();L.set_curls(np.ascontiguousarray(cu.reshape(-1)),len(cu));print('curls',len(cu))
 def hair_uv(v,f):
     """每一束頭髮各自貼髮絲：找出每個三角形屬於哪一束，髮絲就順著那一束走"""
     from scipy.spatial import cKDTree
     m=len(cu);sub=12;t=np.linspace(0,18,18*sub+1);C=np.stack([[np.interp(t,range(19),c[:,k]) for k in range(4)] for c in cu]).transpose(0,2,1);Pt=C.reshape(-1,4);T=np.gradient(C[:,:,:3],axis=1);T/=np.linalg.norm(T,axis=2,keepdims=True)+1e-9
-    ce=v[f].mean(1);dd,ii=cKDTree(Pt[:,:3]).query(ce,k=24);own=ii[np.arange(len(ce)),(dd-Pt[ii,3]).argmin(1)]//len(t)
+    ce=v[f].mean(1);dd,ii=cKDTree(Pt[:,:3]).query(ce,k=160);sl=np.array(SIDE_L)[ii//len(t)];hz=ce[:,2]-.006;px=np.sign(ce[:,0]-.0325-.0012*np.sin(hz*95))*(hz>-.02)*(ce[:,1]>1.2+OY);bad=(sl*px[:,None]<0);own=ii[np.arange(len(ce)),(dd-Pt[ii,3]+bad*1.).argmin(1)]//len(t)
     from scipy.sparse import csr_matrix
-    nf=len(f);B=csr_matrix((np.ones(nf*3),(np.repeat(np.arange(nf),3),f.ravel())),shape=(nf,len(v)))
+    nf=len(f);same=px;B=csr_matrix((np.ones(nf*3),(np.repeat(np.arange(nf),3),f.ravel())),shape=(nf,len(v)))
     for _ in range(14):own=np.asarray((B@(B.T@csr_matrix((np.ones(nf),(np.arange(nf),own)),shape=(nf,m)))).argmax(1)).ravel()   # 鄰居投票，去掉碎點
+    ow2=ii[np.arange(len(ce)),(dd-Pt[ii,3]+bad*1.).argmin(1)]//len(t);wr=np.array(SIDE_L)[own]*px<0;own[wr]=ow2[wr]
     key=f.astype(np.int64)*m+own[:,None];uq,inv=np.unique(key.ravel(),return_inverse=True);vi=uq//m;lk=uq%m;uv=np.zeros((len(uq),2));L_=np.linalg.norm(np.diff(C[:,:,:3],axis=1),axis=2).cumsum(1)
     for l in range(m):
         q=np.where(lk==l)[0]
