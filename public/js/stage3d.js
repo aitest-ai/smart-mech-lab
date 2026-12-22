@@ -112,12 +112,12 @@ export async function createStage(container) {
     root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length) faces.push(o); } });
     root.visible = false; scene.add(root);
     const skin = []; root.traverse(o => { if (o.isMesh && /AgedSkin/.test(o.material.name)) skin.push(o.material); });
-    let shoe = null; root.traverse(o => { if (o.isMesh && /shoes/.test(o.material.name)) shoe = o; }); // 在涼蓆、坐墊上要脫鞋：換成襪子
-    return (elders[k] = { shoe, shoe0: shoe && shoe.material, sock: new THREE.MeshStandardMaterial({ color: '#8d949c', roughness: 0.95 }), root, faces, skin, mixer: new THREE.AnimationMixer(root), clips: Object.fromEntries(G.animations.map(c => [c.name, c])), head: root.getObjectByName('head'), action: null, mood: {} });
+    let shoe = null; root.traverse(o => { if (o.isMesh && /shoes/.test(o.material.name)) shoe = o; }); const lids = ['lid_l', 'lid_r'].map(n => root.getObjectByName(n)).filter(Boolean), feet = !!root.getObjectByName('granny_sock'); // 自製角色：眼皮是骨頭、腳上本來就有襪子 // 在涼蓆、坐墊上要脫鞋：換成襪子
+    return (elders[k] = { lids, feet, shoe, shoe0: shoe && shoe.material, sock: new THREE.MeshStandardMaterial({ color: '#8d949c', roughness: 0.95 }), root, faces, skin, mixer: new THREE.AnimationMixer(root), clips: Object.fromEntries(G.animations.map(c => [c.name, c])), head: root.getObjectByName('head'), action: null, mood: {} });
   }
   makeElder(granG, 'ma'); let elder = elders.ma, gran = elder.root, mixer = elder.mixer, clips = elder.clips, gHead = elder.head, granAction = null, paLoad = null;
   const hd = { yaw: 0, nod: 0, base: null, done: null };
-  const loadGrandpa = () => paLoad || (paLoad = load(M + 'grandpa.glb').then(g => { makeElder(g, 'pa'); buildHabits(); }).catch(e => { paLoad = null; throw e; }));
+  const loadGrandpa = () => paLoad || (paLoad = load(M + 'grandpa.glb').then(g => { makeElder(g, 'pa'); }).catch(e => { paLoad = null; throw e; }));
   function setElder(k) {
     const E = elders[k] || elders.ma; if (E === elder) return;
     headRestore(); elder.action = granAction; elder.root.visible = false; elder = E; gran = E.root; mixer = E.mixer; clips = E.clips; gHead = E.head; granAction = E.action;
@@ -136,10 +136,11 @@ export async function createStage(container) {
     habit.Side = g1; habit.FloorSit = g2; habit.Lie = habit.BedSit = g3; for (const k in habit) { habit[k].visible = false; scene.add(habit[k]); }
   }
   function showHabit(pose, a) { for (const k in habit) habit[k].visible = false; for (const k in habit) { if (k === pose) { habit[k].visible = true; habit[k].position.copy(a.p); habit[k].rotation.y = a.face; } } }
+  buildHabits(); // 題目 2 的床也需要枕頭，一開始就做好
   // 表情（只給人看，拍辨識照片時一律還原成沒有表情）
   const MOOD = { calm: { mouthSmile: 0.4, browInnerUp: 0.15 }, smile: { mouthSmile: 1, browInnerUp: 0.35 }, worry: { browInnerUp: 1, mouthFrown: 0.5 }, hurt: { browInnerUp: 1, mouthFrown: 0.8, eyeBlinkLeft: 0.45, eyeBlinkRight: 0.45 }, sleep: { mouthSmile: 0.25, eyeBlinkLeft: 1, eyeBlinkRight: 1 } };
-  let blinkT = 0;
-  function showMood(on) { for (const m of elder.faces) for (const k in m.morphTargetDictionary) { let v = on ? elder.mood[k] || 0 : 0; if (on && /Blink/.test(k)) v = Math.max(v, blinkT); m.morphTargetInfluences[m.morphTargetDictionary[k]] = v; } }
+  let blinkT = 0; const XAX = new THREE.Vector3(1, 0, 0);
+  function showMood(on) { for (const m of elder.faces) for (const k in m.morphTargetDictionary) { let v = on ? elder.mood[k] || 0 : 0; if (on && /Blink/.test(k)) v = Math.max(v, blinkT); m.morphTargetInfluences[m.morphTargetDictionary[k]] = v; } for (const l of elder.lids) l.quaternion.setFromAxisAngle(XAX, on ? Math.max(elder.mood.eyeBlinkLeft || 0, blinkT) * 0.98 : 0); }
   function mood(name, ms = 350) { const to = MOOD[name] || {}, E = elder, from = { ...E.mood }, ks = new Set([...Object.keys(from), ...Object.keys(to)]); if (!ms) { E.mood = { ...to }; return; } return tween(ms, t => { for (const k of ks) E.mood[k] = lerp(from[k] || 0, to[k] || 0, t); }); }
   function headRestore() { if (hd.done && gHead.quaternion.equals(hd.done)) gHead.quaternion.copy(hd.base); hd.done = null; }
   const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eu = new THREE.Euler();
@@ -152,7 +153,7 @@ export async function createStage(container) {
   const headTo = (yaw, nod = 0, ms = 400) => { const a = hd.yaw, b = hd.nod; return tween(ms, t => { hd.yaw = lerp(a, yaw, ease(t)); hd.nod = lerp(b, nod, ease(t)); }); };
   function grandma(pose = 'Sit', at = 'Seat_Sofa', who = 'ma') {
     setElder(who); showHabit(pose, A[at] || A.Seat_Sofa); mood(pose === 'Lie' || pose === 'Side' ? 'sleep' : /Fallen/.test(pose) ? 'hurt' : 'calm', 0);
-    const a = A[at] || A.Seat_Sofa; gran.visible = true; if (elder.shoe) elder.shoe.material = /^(Side|FloorSit|Lie|BedSit)$/.test(pose) ? elder.sock : elder.shoe0; headRestore(); hd.yaw = hd.nod = 0;
+    const a = A[at] || A.Seat_Sofa; gran.visible = true; if (elder.shoe) { const off = /^(Side|FloorSit|Lie|BedSit)$/.test(pose); if (elder.feet) elder.shoe.visible = !off; else elder.shoe.material = off ? elder.sock : elder.shoe0; } headRestore(); hd.yaw = hd.nod = 0;
     gran.position.copy(a.p); gran.rotation.set(0, a.face, 0);
     if (pose === 'Side') gran.position.y += 0.026; // 躺在涼蓆上（涼蓆在地毯上面）
     if (pose === 'FloorSit') gran.position.y += 0.026;
@@ -505,6 +506,7 @@ export async function createStage(container) {
       return shootPersonOnly();
     },
     /** 測試和截圖用：指定鏡頭 */
+    elderPos: () => [...gran.position.toArray(), gran.rotation.y],
     setCine(p, l, fov = 40) { cine = p ? { p: new THREE.Vector3(...p), l: new THREE.Vector3(...l), fov } : null; camInit = false; },
     /** 把 3D 畫面搬到另一個框裡（教機甲和出任務共用同一個舞台） */
     attach(el) { if (el === container) return; ro.unobserve(container); container = el; el.append(renderer.domElement); ro.observe(el); if (!orbit) fitCamera(); },
