@@ -122,7 +122,7 @@ export async function createStage(container) {
     const E = elders[k] || elders.ma; if (E === elder) return;
     headRestore(); elder.action = granAction; elder.root.visible = false; elder = E; gran = E.root; mixer = E.mixer; clips = E.clips; gHead = E.head; granAction = E.action;
   }
-  const habit = {}; // Side：涼蓆＋枕頭；BedSit（在地上）：坐墊＋靠枕
+  const habit = {}; // Side：涼蓆＋枕頭；FloorSit（側躺看電視）：涼蓆；Lie：床上的枕頭
   function buildHabits() {
     const mt = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), rb = (w, h, d, m) => { // h 大一點的做成軟軟的枕頭形
       const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1, 18, 8, 18), m), p = o.geometry.attributes.position;
@@ -130,11 +130,12 @@ export async function createStage(container) {
       o.geometry.computeVertexNormals(); o.castShadow = o.receiveShadow = true; return o; };
     const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'); c.fillStyle = '#c9c08a'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 64; i++) { c.fillStyle = i % 2 ? 'rgba(120,112,60,.28)' : 'rgba(255,250,210,.18)'; c.fillRect(0, i * 4, 256, 2); } c.fillStyle = '#5d7a4e'; c.fillRect(0, 0, 16, 256); c.fillRect(240, 0, 16, 256);
     const mtx = new THREE.CanvasTexture(cv); mtx.colorSpace = THREE.SRGBColorSpace;
-    const g1 = new THREE.Group(), mat1 = rb(2.05, 0.012, 1.0, new THREE.MeshStandardMaterial({ map: mtx, roughness: 0.95 })), pil = rb(0.36, 0.19, 0.52, mt('#e8e4d8')); mat1.position.set(0, 0.006, 0.05); pil.position.set(0.6, 0.1, 0.13); g1.add(mat1, pil);
-    const g2 = new THREE.Group(), cu = rb(0.64, 0.12, 0.64, mt('#a8483c')), bk = rb(0.54, 0.16, 0.42, mt('#3f5f8a')); cu.position.set(0, 0.03, 0.0); bk.rotation.x = 1.25; bk.position.set(0, 0.25, -0.27); g2.add(cu, bk);
-    habit.Side = g1; habit.FloorSit = g2; for (const k in habit) { habit[k].visible = false; scene.add(habit[k]); }
+    const g1 = new THREE.Group(), mat1 = rb(2.05, 0.012, 1.0, new THREE.MeshStandardMaterial({ map: mtx, roughness: 0.95 })), pil = rb(0.36, 0.19, 0.52, mt('#e8e4d8')); mat1.position.set(0, 0.006, 0.05); pil.position.set(0.6, 0.1, 0.02); g1.add(mat1, pil);
+    const g2 = new THREE.Group(), mat2 = mat1.clone(); mat2.position.set(-0.05, 0.006, 0.02); g2.add(mat2);
+    const g3 = new THREE.Group(), bp = rb(0.62, 0.15, 0.4, mt('#efece4')); bp.position.set(-0.03, 0.05, -0.62); g3.add(bp); // 床上正中間的枕頭
+    habit.Side = g1; habit.FloorSit = g2; habit.Lie = habit.BedSit = g3; for (const k in habit) { habit[k].visible = false; scene.add(habit[k]); }
   }
-  function showHabit(pose, a) { for (const k in habit) { habit[k].visible = k === pose; if (k === pose) { habit[k].position.copy(a.p); habit[k].rotation.y = a.face; } } }
+  function showHabit(pose, a) { for (const k in habit) habit[k].visible = false; for (const k in habit) { if (k === pose) { habit[k].visible = true; habit[k].position.copy(a.p); habit[k].rotation.y = a.face; } } }
   // 表情（只給人看，拍辨識照片時一律還原成沒有表情）
   const MOOD = { calm: { mouthSmile: 0.4, browInnerUp: 0.15 }, smile: { mouthSmile: 1, browInnerUp: 0.35 }, worry: { browInnerUp: 1, mouthFrown: 0.5 }, hurt: { browInnerUp: 1, mouthFrown: 0.8, eyeBlinkLeft: 0.45, eyeBlinkRight: 0.45 }, sleep: { mouthSmile: 0.25, eyeBlinkLeft: 1, eyeBlinkRight: 1 } };
   let blinkT = 0;
@@ -151,11 +152,11 @@ export async function createStage(container) {
   const headTo = (yaw, nod = 0, ms = 400) => { const a = hd.yaw, b = hd.nod; return tween(ms, t => { hd.yaw = lerp(a, yaw, ease(t)); hd.nod = lerp(b, nod, ease(t)); }); };
   function grandma(pose = 'Sit', at = 'Seat_Sofa', who = 'ma') {
     setElder(who); showHabit(pose, A[at] || A.Seat_Sofa); mood(pose === 'Lie' || pose === 'Side' ? 'sleep' : /Fallen/.test(pose) ? 'hurt' : 'calm', 0);
-    const a = A[at] || A.Seat_Sofa; gran.visible = true; if (elder.shoe) elder.shoe.material = /^(Side|FloorSit|Lie)$/.test(pose) ? elder.sock : elder.shoe0; headRestore(); hd.yaw = hd.nod = 0;
+    const a = A[at] || A.Seat_Sofa; gran.visible = true; if (elder.shoe) elder.shoe.material = /^(Side|FloorSit|Lie|BedSit)$/.test(pose) ? elder.sock : elder.shoe0; headRestore(); hd.yaw = hd.nod = 0;
     gran.position.copy(a.p); gran.rotation.set(0, a.face, 0);
     if (pose === 'Side') gran.position.y += 0.026; // 躺在涼蓆上（涼蓆在地毯上面）
-    if (pose === 'FloorSit') { gran.position.y += 0.012; gran.position.addScaledVector(new THREE.Vector3(Math.sin(a.face), 0, Math.cos(a.face)), 0.16); if (habit.FloorSit) habit.FloorSit.position.copy(gran.position).y += 0.015; }
-    if (pose === 'Side' && habit.Side) habit.Side.position.y += 0.014;
+    if (pose === 'FloorSit') gran.position.y += 0.026;
+    if ((pose === 'Side' || pose === 'FloorSit') && habit[pose]) habit[pose].position.y += 0.014;
     const clip = clips[pose] || clips.Idle; if (granAction && granAction.getClip() === clip) return;
     const next = mixer.clipAction(clip); next.reset().setLoop(THREE.LoopRepeat).play();
     mixer.stopAllAction(); next.play(); granAction = next;
@@ -254,8 +255,10 @@ export async function createStage(container) {
   function granTurn() { const h = headPos(); let y = Math.atan2(R.pos.x - h.x, R.pos.z - h.z) - gran.rotation.y; y = Math.atan2(Math.sin(y), Math.cos(y)); return Math.max(-0.75, Math.min(0.75, y)); }
   // 在床上：先坐起來，再接東西或回答
   async function sitUp() {
-    if (!clips.BedSit) return; const next = mixer.clipAction(clips.BedSit); next.reset().setLoop(THREE.LoopRepeat); next.play(); granAction.crossFadeTo(next, 1.1, false); granAction = next;
-    const p0 = gran.position.clone(), p1 = V(5.4, 3.0, A.Bed_Top.p.y); mood('calm', 900); await tween(1150, t => gran.position.lerpVectors(p0, p1, ease(t)));
+    if (!clips.SitUp) return; const up = mixer.clipAction(clips.SitUp), sit = mixer.clipAction(clips.BedSit);
+    up.reset().setLoop(THREE.LoopOnce); up.clampWhenFinished = true; up.play(); granAction.crossFadeTo(up, 0.25, false); granAction = up;
+    const p0 = gran.position.clone(), p1 = V(5.4, 3.0, A.Bed_Top.p.y); mood('calm', 900); await tween(3000, t => gran.position.lerpVectors(p0, p1, ease(Math.max(0, Math.min(1, (t - 0.35) / 0.6)))));
+    sit.reset().setLoop(THREE.LoopRepeat).play(); up.crossFadeTo(sit, 0.3, false); granAction = sit;
   }
   async function doAct(ev, fast, room) {
     const act = ev.act, awake = ev.grandma && (/^(Sit|Idle)$/.test(ev.grandma.pose) || granAction.getClip().name === 'BedSit' || (ev.act !== 'patrol' && ev.act !== 'call' && ev.grandma.pose === 'Lie'));

@@ -1,7 +1,7 @@
 // 智慧機甲研究所：學生端。教（拍照）→ 編（Scratch 積木）→ 驗（練習場在瀏覽器算，檢定在伺服器算）
 // 每一題各自有照片、程式、最佳成績。題目 1 在攝影棚拍道具，題目 2 在阿嬤家裡繞著阿嬤拍。
 import { api, token } from './api.js';
-import { RULES, TASKS, OUTCOME, ACT_NAME, ROOM_NAME, compileProject, mission, Brain, rng } from './engine.js';
+import { RULES, TASKS, OUTCOME, ACT_NAME, ROOM_NAME, compileProject, mission, Brain, rng, passOf } from './engine.js';
 import * as VIS from './vision.js';
 import * as ED from './scratch.js';
 import * as SFX from './sfx.js';
@@ -80,7 +80,7 @@ $('out').onclick = async () => { if (saveT || dirtyProj) await saveNow(); flushT
 function renderBest() {
   const b = BEST[TASK.id], n = $('best');
   n.hidden = !b; if (!b) return;
-  n.textContent = b.best >= RULES.PASS ? `已通過・最高 ${b.best} 分` : `最高 ${b.best} 分`; n.classList.toggle('ok', b.best >= RULES.PASS);
+  n.textContent = b.best >= passOf(TASK) ? `已通過・最高 ${b.best} 分` : `最高 ${b.best} 分`; n.classList.toggle('ok', b.best >= passOf(TASK));
 }
 
 /* ---------- 換題目 ---------- */
@@ -91,7 +91,7 @@ function bringFrom() {
   S.ph.t4 = out; if (!PROJECTS.t4 && PROJECTS.t2) { PROJECTS.t4 = PROJECTS.t2; dirtyProj = true; } save();
 }
 function useTask(id) {
-  TASK = TASKS[id]; CLS = Object.keys(TASK.classes); S.task = id;
+  TASK = TASKS[id]; CLS = Object.keys(TASK.classes); S.task = id; $('passN').textContent = passOf(TASK);
   if (id === 't4') bringFrom();
   $('taskSel').value = id; ED.setClasses(Object.values(TASK.classes), TASK.actions, id === 't2' || id === 't4'); if (STAGE) STAGE.setDoorTask(isDoor());
   $('studioView').hidden = isHouse(); $('houseView').hidden = !isHouse();
@@ -137,10 +137,10 @@ const BRIEF = {
   <figure><img id="briefB" alt="跌倒"><figcaption><b>跌倒</b>倒在地上，要呼叫家人</figcaption></figure></div>
   <ol class="steps"><li><b>教機甲</b>拍下阿嬤的各種樣子</li><li><b>編程式</b>決定看到什麼要做什麼</li><li><b>出任務</b>先練習，再挑戰檢定</li></ol>
   <p class="mute">沒發現阿嬤跌倒會扣很多分。沒事卻呼叫家人，也會打擾她。</p></div>`,
-  t4: `<img class="hero" src="/img/brief_t4.jpg" alt="阿公坐在地上看電視"><div class="bd"><h2>阿公來作客</h2>
+  t4: `<img class="hero" src="/img/brief_t4.jpg" alt="阿公側躺看電視"><div class="bd"><h2>阿公來作客</h2>
   <p>阿公來住幾天，一樣請機甲看看他有沒有跌倒。你在題目 2 教阿嬤的照片和程式，都帶過來了。</p>
   <p>可是阿公有自己的習慣，機甲還認得出來嗎？</p>
-  <div class="medcard"><figure><img id="briefA" alt="坐在地上看電視"><figcaption><b>平常</b>坐在地上看電視</figcaption></figure>
+  <div class="medcard"><figure><img id="briefA" alt="側躺看電視"><figcaption><b>平常</b>側躺看電視</figcaption></figure>
   <figure><img id="briefB" alt="睡涼蓆"><figcaption><b>休息</b>鋪涼蓆睡午覺</figcaption></figure></div>
   <ol class="steps"><li><b>考考機甲</b>看看阿嬤和阿公各對幾題</li><li><b>教機甲</b>認錯的再補拍</li><li><b>出任務</b>兩個人都要照顧好</li></ol></div>`,
   t3: `<img class="hero" src="/img/brief_t3.jpg" alt="機甲幫忙應門"><div class="bd"><h2>誰在門口</h2>
@@ -444,7 +444,7 @@ function granLine(ev, sc) {
   }
   if (sc.person) { // 題目 2、4
     if (ev.act !== 'patrol' && sc.grandma.pose === 'Side') return ev.act === 'call' ? '我在睡午覺，不要打電話啦！' : '睡涼蓆最舒服，別吵我。';
-    if (ev.act !== 'patrol' && sc.grandma.pose === 'FloorSit') return ev.act === 'call' ? '我在看電視，沒跌倒啦！' : '我坐地上看電視，沒事。';
+    if (ev.act !== 'patrol' && sc.grandma.pose === 'FloorSit') return ev.act === 'call' ? '我在看電視，沒跌倒啦！' : '我躺著看電視，沒事。';
     if (down) return ev.act === 'call' ? '謝謝你幫我找人…' : ev.act === 'ask' ? '我跌倒了，起不來…' : '有人嗎？我站不起來…';
     if (ev.act === 'call') return '我沒事，不用打電話啦！'; if (ev.act === 'ask') return lie ? '我在休息，讓我睡一下。' : '我很好，謝謝你。'; return '';
   }
@@ -528,8 +528,8 @@ async function start(kind) {
   }
   if (my !== runId) return;
   $('fast').hidden = true; $('cam').hidden = true;
-  if (st) { st.home(true); st.clearItems(); st.setFace(res.score >= RULES.PASS ? 'happy' : 'sad'); st.say('robot', res.score >= RULES.PASS ? '任務完成！' : '我還要再學一下…'); }
-  SFX.play(res.score >= RULES.PASS ? 'win' : 'bad'); if (kind === 'exam' && res.score >= RULES.PASS) party();
+  if (st) { st.home(true); st.clearItems(); st.setFace(res.score >= passOf(TASK) ? 'happy' : 'sad'); st.say('robot', res.score >= passOf(TASK) ? '任務完成！' : '我還要再學一下…'); }
+  SFX.play(res.score >= passOf(TASK) ? 'win' : 'bad'); if (kind === 'exam' && res.score >= passOf(TASK)) party();
   busy = false; checkReady(); report(kind, res, task); if (kind === 'exam') renderBest();
 }
 $('goPractice').onclick = () => start('practice');
@@ -558,7 +558,7 @@ function report(kind, res, task) {
   const box = $('report'); box.innerHTML = '';
   const order = ['right', 'ask', 'askOver', 'fuss', 'miss', 'harm'];
   const counts = order.filter(k => res.count[k]).map(k => `<span class="chip ${k}">${OUTCOME[k]} ${res.count[k]} 次</span>`).join('');
-  const verdict = kind === 'exam' ? `<b style="color:${res.score >= RULES.PASS ? 'var(--good)' : 'var(--bad)'}">${res.score >= RULES.PASS ? '通過檢定！' : '還沒通過，調整後再來一次。'}</b>` : '<b>練習場報告</b>';
+  const verdict = kind === 'exam' ? `<b style="color:${res.score >= passOf(TASK) ? 'var(--good)' : 'var(--bad)'}">${res.score >= passOf(TASK) ? '通過檢定！' : '還沒通過，調整後再來一次。'}</b>` : '<b>練習場報告</b>';
   box.append(el('div', 'sum', `<div class="score">${res.score}<small> 分</small></div><div>${verdict}<div class="counts">${counts}</div></div>`));
   if (task.id === 't4') { // 兩個人分開看
     const g = ['ma', 'pa'].map(w => { const l = res.events.filter(e => (EVT[e.id].grandma.who || 'ma') === w), k = l.filter(e => e.pts > 0).length; return l.length ? `<span>${w === 'pa' ? '阿公' : '阿嬤'}<b>${k} / ${l.length}</b><u><i style="width:${100 * k / l.length}%"></i></u></span>` : ''; }).join('');

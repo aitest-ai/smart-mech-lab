@@ -9,7 +9,7 @@ export const RULES = {
   ASK_FREE: 3,          // 一趟可以問人幾次不扣分
   SCORE: { right: 10, ask: 5, askOver: -3, fuss: -3, miss: -8, harm: -15 },
   SIM_LO: 0.15, SIM_HI: 0.75, // 相似度換算信心的範圍
-  PASS: 70,             // 檢定過關分數
+  PASS: 70,             // 檢定過關分數（題目可以用 pass 另外訂）
   STEP_LIMIT: 400,      // 一個狀況最多跑幾步，避免停不下來的迴圈
 };
 export const OUTCOME = { right: '幫對了', ask: '問人確認', askOver: '問太多次', fuss: '白忙一場', miss: '漏掉', harm: '闖禍' };
@@ -42,9 +42,9 @@ export const TASKS = {
     actions: ['open', 'ask', 'refuse', 'patrol'],
     table: { family: { open: 'right', refuse: 'fuss', patrol: 'miss' }, courier: { ask: 'right', open: 'fuss', refuse: 'fuss', patrol: 'miss' }, stranger: { open: 'harm', refuse: 'right', patrol: 'miss' } },
   },
-  // 題目 4：和題目 2 同樣的規則，多了一位習慣不同的阿公（鋪涼蓆側睡、坐在地上看電視）。學生會帶著教阿嬤的照片進來
+  // 題目 4：和題目 2 同樣的規則，多了一位習慣不同的阿公（鋪涼蓆側睡、側躺撐著手肘看電視）。學生會帶著教阿嬤的照片進來
   t4: {
-    id: 't4', name: '阿公來作客', studio: 'house', perItem: 6, items: 12, from: 't2',
+    id: 't4', name: '阿公來作客', pass: 80, studio: 'house', perItem: 6, items: 12, from: 't2',
     classes: { ok: '平常', rest: '休息', fall: '跌倒' },
     actions: ['call', 'ask', 'patrol'],
     table: { ok: { call: 'fuss', patrol: 'right' }, rest: { call: 'fuss', patrol: 'right' }, fall: { call: 'right', patrol: 'harm' } },
@@ -434,3 +434,4 @@ export function cleanExamples(task, ex, deckIds) {
   for (const c of Object.keys(task.classes)) { out[c] = []; for (const id of (ex && ex[c]) || []) if (deckIds.has(id) && !seen.has(id) && out[c].length < RULES.MAX_PER_CLASS) { out[c].push(id); seen.add(id); } }
   return out;
 }
+export const passOf = t => (t && t.pass) || RULES.PASS;

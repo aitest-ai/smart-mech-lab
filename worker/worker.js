@@ -1,6 +1,6 @@
 // 智慧機甲研究所：後端 API（Cloudflare Worker + D1）
 // 網頁本身放在 Vercel，/api/* 轉到這裡。檢定在這裡評分，檢定牌不會送到學生的瀏覽器。
-import { compileProject, mission, cleanExamples, cleanPhotos, visGuess, rng, TASKS, RULES } from '../public/js/engine.js';
+import { compileProject, mission, cleanExamples, cleanPhotos, visGuess, rng, TASKS, RULES, passOf } from '../public/js/engine.js';
 import { roomOf } from '../public/js/scenes.js';
 import * as T1 from './data-t1.js';
 import { EXAM3D } from './data-t1-3d.js';
@@ -149,7 +149,7 @@ async function api(req, env, url, p) {
       db.prepare('INSERT INTO telemetry (user_id, day, uploads) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET uploads=uploads+1').bind(me.id, day()),
     ]);
     // 回傳每個狀況機甲看到什麼、做了什麼、結果如何，以及東西擺在哪裡（播放用）；不回傳特徵
-    return json({ score: r.score, pass: r.score >= RULES.PASS, count: c, err: r.err, warn: r.warn, events: r.events.map((e, i) => ({ label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say, room: e.room, item: pool[i].item, scene: pool[i].scene })), now: now() });
+    return json({ score: r.score, pass: r.score >= passOf(task), count: c, err: r.err, warn: r.warn, events: r.events.map((e, i) => ({ label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say, room: e.room, item: pool[i].item, scene: pool[i].scene })), now: now() });
   }
 
   /* ---------- 老師 ---------- */
@@ -176,7 +176,7 @@ async function api(req, env, url, p) {
     const tb = Object.fromEntries(tel.map(t => [t.user_id, t])), eb = {}, lb = {};
     exs.forEach(e => { (eb[e.user_id] = eb[e.user_id] || {})[e.task] = e; });
     lastEx.forEach(e => { (lb[e.user_id] = lb[e.user_id] || {})[e.task] = { stats: JSON.parse(e.stats || 'null'), used: e.used }; });
-    return json({ classes: cl, pass: RULES.PASS, tasks: Object.values(TASKS).map(t => ({ id: t.id, name: t.name })), students: st.map(s => { const d = s.data ? JSON.parse(s.data) : {}; return { id: s.id, login: s.login, name: s.name, cls: s.cls, seat: s.seat, ex: d.ex || {}, updated_at: s.updated_at, exams: eb[s.id] || {}, last: lb[s.id] || {}, tel: tb[s.id] || null }; }) });
+    return json({ classes: cl, pass: RULES.PASS, tasks: Object.values(TASKS).map(t => ({ id: t.id, name: t.name, pass: passOf(t) })), students: st.map(s => { const d = s.data ? JSON.parse(s.data) : {}; return { id: s.id, login: s.login, name: s.name, cls: s.cls, seat: s.seat, ex: d.ex || {}, updated_at: s.updated_at, exams: eb[s.id] || {}, last: lb[s.id] || {}, tel: tb[s.id] || null }; }) });
   }
   if (p === 't/student') {
     const u = await canSee(int(q('id'))); if (!u) return fail('找不到學生');

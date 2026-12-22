@@ -23,7 +23,7 @@ A.data.pose_position = 'REST'; bpy.context.view_layer.update()
 # ---------- 2. 身體改成女性長者 ----------
 _src = open(os.path.join(HERE, 'people.py')).read(); import gzip; MT = os.path.join(HERE, 'mpfb2/src/mpfb/data/targets/macrodetails')
 exec(_src[_src.index('def tgt(name):'):_src.index('P = {')], globals())
-dl_mh = shape('male', 0.95, weight='maxweight') - shape('male', 1)  # 阿公：男性長者、體型比較壯           # MakeHuman 座標（Y 朝上，單位 dm）
+dl_mh = 0.75 * shape('male', 0.95) + 0.25 * shape('male', 0.95, weight='maxweight') - shape('male', 1)  # 阿公：男性長者、體型比較壯           # MakeHuman 座標（Y 朝上，單位 dm）
 delta = np.stack([dl_mh[:, 0], -dl_mh[:, 2], dl_mh[:, 1]], 1) * 0.1  # Blender：Z 朝上，單位 m
 def coords(me):
     a = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', a); return a.reshape(-1, 3)
@@ -96,6 +96,15 @@ def hide_feet_in_shoes():
         if w > 0.5 and v.co.z < top: kill.append(v)
     _bm.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(BODY.data); bm.free(); print('FEET removed', len(kill))
 hide_feet_in_shoes()
+def tuck_shoes():
+    """褲管蓋住的鞋口往腳踝收，才不會從褲管後面穿出來"""
+    pz = min((pants.matrix_world @ v.co).z for v in pants.data.vertices); W = shoes.matrix_world; I = W.inverted()
+    for s in 'lr':
+        c = A.matrix_world @ A.data.bones['foot_' + s].head_local
+        for v in shoes.data.vertices:
+            p = W @ v.co
+            if (p.x > 0) == (s == 'l') and p.z > pz - 0.005: k = min(0.6, 0.2 + (p.z - pz) * 9); v.co = I @ Vector((p.x + (c.x - p.x) * k, p.y + (c.y - p.y) * k, p.z))
+tuck_shoes()
 shirt.data.materials.clear(); shirt.data.materials.append(mat('Grandma_Blouse', None, 0.8, floral()))
 # 碎花縮小一點：把衣服的 UV 放大 3.4 倍（貼圖是無縫的）
 for l in shirt.data.uv_layers.active.data: l.uv = l.uv * 3.4
@@ -187,6 +196,10 @@ def add_upper_back():
 add_upper_back()
 A.data.pose_position = 'POSE'
 bpy.context.view_layer.objects.active = A
+# 原本模型自帶「三七步」站姿動畫會偷偷混進每個姿勢（骨盆歪 13 度），一定要先關掉
+if A.animation_data:
+    A.animation_data.action = None
+    for _t in list(A.animation_data.nla_tracks): A.animation_data.nla_tracks.remove(_t)
 PB = A.pose.bones
 def reset():
     for pb in PB: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
@@ -343,7 +356,7 @@ def rest_hands(k, sides='lr'):
         if best is None or c < best[0]: best = (c, q)
     for s in sides: put(s, *best[1])
     print('REST', sides, best)
-def free_arm(s, ok=0.004, lim=30):
+def free_arm(s, ok=0.004, lim=6):
     """手臂垂著或躺著的姿勢：往外轉到不碰衣服"""
     b = cloth(); t = 0; sg = -1 if s == 'l' else 1
     while pen(s, b) > ok and t < lim: rot('upperarm_' + s, (0, 1, 0), sg * 1.5); t += 1.5
@@ -465,6 +478,7 @@ def pose_side():  # 側睡：膝蓋微彎、下面的手墊在枕頭邊、上面
     rot('head', Y, -9); twist_palm('r', (0, 0, 1)); relax_hand('l', 0.35); relax_hand('r', 0.25)
     c = A.matrix_world @ PB['pelvis'].head; mat_z = low_all(lambda q: (q - c).length < 0.25); fr = min('lr', key=lambda q: PB['hand_' + q].head.y)
     level('lowerarm_' + fr, 'hand_', fr, (1, 0, 0), mat_z, 60)
+exec(open(os.path.join(HERE, 'mocap_pose.py')).read(), globals())
 def frame(name):
     """骨頭從原始姿勢轉了多少（骨架座標）"""
     return PB[name].matrix.to_3x3() @ A.data.bones[name].matrix_local.to_3x3().inverted()
@@ -508,6 +522,7 @@ acts = {}
 for a in [a for a in bpy.data.actions if a.name in ('Idle', 'Walk')]: bpy.data.actions.remove(a)
 for nm, fn in (('Idle', pose_stand), ('Walk', pose_stand), ('Sit', pose_sit), ('Lie', pose_lie), ('Fallen', pose_fallen), ('FallenSit', pose_fallen_sit), ('BedSit', pose_bed_sit), ('Side', pose_side), ('FloorSit', pose_floor_sit)):
     acts[nm] = bake(nm, fn)
+acts['SitUp'] = bake_situp()
 # 坐姿時臀部的高度（網頁用來對齊椅子）
 A.animation_data.action = acts['Sit']; sc.frame_set(0)
 dg = bpy.context.evaluated_depsgraph_get()
@@ -547,10 +562,10 @@ for an in ('Idle', 'Walk'):
     print('RELAX', an, n)
 # 只留需要的動作：站著、走路、坐、躺、跌倒
 for a in list(bpy.data.actions):
-    if a.name not in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit', 'BedSit', 'Side', 'FloorSit'): bpy.data.actions.remove(a)
+    if a.name not in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit', 'BedSit', 'SitUp', 'Side', 'FloorSit'): bpy.data.actions.remove(a)
 ad = A.animation_data
 for t in list(ad.nla_tracks): ad.nla_tracks.remove(t)
-for nm in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit', 'BedSit', 'Side', 'FloorSit'):
+for nm in ('Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit', 'BedSit', 'SitUp', 'Side', 'FloorSit'):
     act = bpy.data.actions[nm]; t = ad.nla_tracks.new(); t.name = nm
     s = t.strips.new(nm, int(act.frame_range[0]), act); t.mute = True
 ad.action = None

@@ -59,6 +59,7 @@ async function loadStudents() {
   renderStudents();
 }
 $('reload').onclick = loadStudents; $('q').oninput = () => renderStudents(); $('cls').onchange = () => renderStudents();
+const passFor = id => ((OV && OV.tasks || []).find(t => t.id === id) || OV || {}).pass;
 const exam = s => s.exams[T1] || null;
 const usedOf = s => Object.values((s.ex && s.ex[T1]) || {}).reduce((a, l) => a + l.length, 0);
 const tagsOf = s => { const st = s.last[T1] && s.last[T1].stats; if (!st) return []; return [...AI.filter(c => st.ai && st.ai[c]), ...CONCEPTS.filter(c => st.concepts && st.concepts[c])]; };
@@ -68,11 +69,11 @@ function renderStudents() {
   const key = { seat: s => s.cls + String(s.seat).padStart(3, '0'), name: s => s.name, best: s => exam(s) ? exam(s).best : -1, tries: s => exam(s) ? exam(s).n : 0, used: usedOf, err: s => exam(s) ? exam(s).harm * 100 + exam(s).miss : 0, time: s => s.tel ? s.tel.ms : 0, tests: s => s.tel ? s.tel.tests : 0, con: s => tagsOf(s).length, seen: s => s.updated_at || 0 }[sortK];
   rows.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * sortD);
   const all = OV.students;
-  $('kpi').innerHTML = [['學生', all.length], ['挑過範例', all.filter(s => usedOf(s) > 0).length], ['檢定過', all.filter(s => exam(s)).length], ['通過檢定', all.filter(s => exam(s) && exam(s).best >= OV.pass).length], ['今天有動作', all.filter(s => s.updated_at > Date.now() - 864e5).length]].map(([n, v]) => `<div><span class="mute">${n}</span><b>${v}</b></div>`).join('');
+  $('kpi').innerHTML = [['學生', all.length], ['挑過範例', all.filter(s => usedOf(s) > 0).length], ['檢定過', all.filter(s => exam(s)).length], ['通過檢定', all.filter(s => exam(s) && exam(s).best >= passFor(T1)).length], ['今天有動作', all.filter(s => s.updated_at > Date.now() - 864e5).length]].map(([n, v]) => `<div><span class="mute">${n}</span><b>${v}</b></div>`).join('');
   const th = (k, n, cl = '') => `<th data-k="${k}" class="${cl}">${n}${sortK === k ? (sortD > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   $('stbl').innerHTML = `<tr>${th('seat', '組別・帳號')}${th('name', '姓名')}${th('best', '檢定最高分', 'num')}${th('tries', '檢定次數', 'num')}${th('used', '範例張數', 'num')}${th('err', '檢定時的錯誤（累計）')}${th('con', '程式用到的')}${th('tests', '練習場', 'num')}${th('time', '投入（分）', 'num')}${th('seen', '最後存檔')}<th></th></tr>` +
     rows.map(s => { const e = exam(s); return `<tr><td>${esc(s.cls)}<br><span class="mute mono">${esc(s.login || '')}</span></td><td>${esc(s.name)}</td>
-      <td class="num">${e ? `<b class="${e.best >= OV.pass ? 'win' : 'lose'}">${e.best}</b>` : '–'}</td><td class="num">${e ? e.n : 0}</td><td class="num">${usedOf(s) || '–'}</td>
+      <td class="num">${e ? `<b class="${e.best >= passFor(T1) ? 'win' : 'lose'}">${e.best}</b>` : '–'}</td><td class="num">${e ? e.n : 0}</td><td class="num">${usedOf(s) || '–'}</td>
       <td>${e ? [['harm', '闖禍'], ['miss', '漏掉'], ['fuss', '白忙一場']].filter(([k]) => e[k]).map(([k, n]) => `<span class="flag ${k === 'fuss' ? 'warn' : ''}">${n} ${e[k]}</span>`).join('') || '<span class="mute">沒有</span>' : '<span class="mute">–</span>'}</td>
       <td>${tagsOf(s).map(x => `<span class="tag ${AI.includes(x) ? 'add' : ''}">${x}</span>`).join('') || '<span class="mute">–</span>'}</td>
       <td class="num">${s.tel ? s.tel.tests : 0}</td><td class="num">${mins(s.tel && s.tel.ms)}</td>
@@ -102,7 +103,7 @@ async function openDetail(id) {
   const sum = k => d.tel.reduce((a, t) => a + (t[k] || 0), 0);
   const vs = d.versions.slice().reverse(); // 舊到新
   const exams = vs.filter(v => v.kind === 'exam'), best = exams.reduce((m, v) => Math.max(m, v.result ? v.result.score : 0), 0);
-  const res = v => { const r = v.result; if (!r || r.score == null) return ''; const c = r.count || {}; return `<b class="${v.kind === 'exam' ? (r.score >= d.pass ? 'win' : 'lose') : ''}">${r.score} 分</b><span class="mute">${Object.keys(OUT).filter(k => c[k] && k !== 'right').map(k => `${OUT[k]} ${c[k]}`).join('、')}</span>`; };
+  const res = v => { const r = v.result; if (!r || r.score == null) return ''; const c = r.count || {}; return `<b class="${v.kind === 'exam' ? (r.score >= (passFor(v.task) || d.pass) ? 'win' : 'lose') : ''}">${r.score} 分</b><span class="mute">${Object.keys(OUT).filter(k => c[k] && k !== 'right').map(k => `${OUT[k]} ${c[k]}`).join('、')}</span>`; };
   const verHtml = vs.map((v, i) => {
     const prev = vs[i - 1], gap = prev ? Math.round((v.created_at - prev.created_at) / 1000) : null;
     const kind = { test: '練習場', exam: '<b style="color:var(--ok)">檢定</b>', paint: '外觀' }[v.kind] || v.kind;
