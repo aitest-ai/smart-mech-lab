@@ -7,7 +7,7 @@ def breathe(p,T=4.,amt=1.):
         ax=q.R['chest'].apply([1,0,0]);q.rot('chest',ax,-.9*amt*np.sin(w)).rot('neck',ax,.7*amt*np.sin(w));fr.append(q)
     return fr
 def add_clips(): return {k:breathe(p,amt=1 if k in('Idle','Sit') else .5) for k,p in POSES.items()}
-anim=add_clips()
+anim=add_clips()|CLIPS
 def png(im):b=io.BytesIO();im.save(b,'PNG');return b.getvalue()
 def nmap(h,k):gx=(np.roll(h,-1,1)-np.roll(h,1,1))*k;gy=(np.roll(h,-1,0)-np.roll(h,1,0))*k;n=np.stack([-gx,gy,np.ones_like(h)],-1);n/=np.linalg.norm(n,axis=-1,keepdims=True);return Image.fromarray(((n*.5+.5)*255).astype(np.uint8))
 X_,Y_=np.meshgrid(np.arange(128),np.arange(128));weave=np.abs(np.sin(X_*np.pi/8))*((X_//8+Y_//8)%2)+np.abs(np.sin(Y_*np.pi/8))*((X_//8+Y_//8+1)%2)
@@ -93,6 +93,8 @@ for an,fr in anim.items():
     G['animations'].append(A)
 G['buffers']=[dict(byteLength=len(buf))];js=json.dumps(G,ensure_ascii=False,separators=(',',':')).encode();js+=b' '*(-len(js)%4);buf+=b'\0'*(-len(buf)%4)
 open(OUT+'.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(buf))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(buf),0x004E4942)+buf)
+import subprocess
+subprocess.run(['/tmp/npm/node_modules/.bin/gltf-transform','quantize',OUT+'.glb',OUT+'_q.glb'],check=True,capture_output=True);print('壓縮後 KB',os.path.getsize(OUT+'_q.glb')//1024)
 print(OUT,'三角面',tris,'頂點',len(V_),'KB',(len(js)+len(buf))//1024,'高',round(V_[:,1].max(),3))
 for k,p in POSES.items():
     print(k,'扭轉',p.tw,'最低',round(low(p,'all')*1000,1),{r:round(low(p,r)*1000) for r in('pelvis','back','head','hand_l','hand_r','foot_l','foot_r')},'手陷入mm',[round(pen(p,s)*1000,1) for s in('_l','_r')],'前臂',[round(pen(p,s,'fore')*1000,1) for s in('_l','_r')])

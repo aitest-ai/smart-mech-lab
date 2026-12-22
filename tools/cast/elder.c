@@ -83,7 +83,7 @@ F elder(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(eS,mul(eD,UA)),wr=add(e
     L-=.0022f*sinf(a.y*75+2.2f*sinf(ag+.6f)+1.5f*ag)*ss(.30f,.37f,a.y)*ss(.50f,.43f,a.y)*(.55f-.45f*cosf(ag));                      // 膝蓋後側的皺摺
     L-=.0030f*sinf(a.y*95+1.3f*sinf(ag*2)+ag)*ss(.20f,.12f,a.y);L-=.0022f*sinf(a.y*60-a.x*55)*ss(.62f,.70f,a.y)*ss(.0f,.05f,a.z);      // 褲腳堆疊、鼠蹊
     L-=.0016f*expf(-((a.x-.080f)/.006f)*((a.x-.080f)/.006f))*ss(0,.03f,a.z)*ss(.66f,.55f,a.y);                                        // 褲子前面的摺線
-    d=smin(d,L,.026f);d=smax(d,a.y-.80f,.01f);d=smax(d,.098f-a.y,.006f);return smax(d,-smax(eLeg(a)+.0060f,a.y-.150f,.01f),.003f);}
+    d=smin(d,L,.026f);d+=.013f*ss(.708f,.738f,a.y);d=smax(d,a.y-.80f,.01f);d=smax(d,.098f-a.y,.006f);return smax(d,-smax(eLeg(a)+.0060f,a.y-.150f,.01f),.003f);}
   case 6:return smax(eFoot(q),q.y-.17f,.004f);
   case 7:{float f=eFoot(q);float d=shell(f,.0055f,.0040f);d=smax(d,.045f-q.z+.35f*(q.y-.03f),.005f);d=smax(d,.012f-q.y,.003f);return d;}          // 拖鞋鞋面
   case 8:return smax(eSole(q)-.001f,fabsf(q.y-.0085f)-.0085f,.005f);

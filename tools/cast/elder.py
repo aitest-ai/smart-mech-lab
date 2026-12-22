@@ -138,7 +138,7 @@ def part_w(k,v,f):
     return W/W.sum(1,keepdims=True)
 def cloth_w(v):
     W=body_w(v,False);p=np.abs(v)*[1,1,0]+v*[0,0,1]-S0;t=p@d7;r=np.linalg.norm(p-t[:,None]*d7,axis=1)
-    k=ss(.108,.060,r)*ss(-.055,.02,t);A=np.zeros_like(W);arm_w(v,A,np.ones(len(v)));A/=np.maximum(A.sum(1,keepdims=True),1e-9);k=k*(A.sum(1)>.5);W=W*(1-k[:,None])+A*k[:,None]
+    k=ss(.098,.064,r)*ss(-.055,.02,t);A=np.zeros_like(W);arm_w(v,A,np.ones(len(v)));A/=np.maximum(A.sum(1,keepdims=True),1e-9);k=k*(A.sum(1)>.5);W=W*(1-k[:,None])+A*k[:,None]
     c=ss(.045,.115,np.abs(v[:,0]))*ss(1.03,1.10,v[:,1])*(1-k)*.8
     C=np.zeros_like(W);C[:,bi['clav_l']]=v[:,0]>0;C[:,bi['clav_r']]=v[:,0]<=0;return W*(1-c[:,None])+C*c[:,None]
 def ao(v,n,only=None):
