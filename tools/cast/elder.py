@@ -187,7 +187,8 @@ for k,(mt,col,h,tri,(lo,hi)) in P.items():
     if np.einsum('ij,ij->',np.cross(v[f[:,0]],v[f[:,1]]),v[f[:,2]])<0:f=f[:,::-1]
     N=grad(k,v);A=ao(v,N,(5,6) if k==6 else None);C=np.tile(rgb(col),(len(v),1))
     if mt=='AgedSkin':C=skincol(k,v)
-    if mt=='hair':A=np.clip(1-(1-A)*.75,.45,1)
+    if mt=='hair':
+        A=np.clip(1-(1-A)*.75,.45,1);hz=v[:,2]-.006;pl=np.exp(-((v[:,0]-.0325-.0012*np.sin(hz*95))/.0016)**2)*ss(-.03,.0,hz)*(v[:,1]>1.215+OY);C=C+(rgb('#d9ab90')-C)*(.55*pl)[:,None];A=A+(1-A)*.6*pl   # 分線：細細一條淡淡的頭皮色
     if mt=='pants':C=C*(1+.03*noise(v,30)[:,None])
     C=lin(np.clip(C,0,1))*(A[:,None]**np.array([.80,1.05,1.12]) if mt=='AgedSkin' else A[:,None]);W=part_w(k,v,f)
     if mt=='blouse':vi,uv,nf=garment_uv(v,N,f)
