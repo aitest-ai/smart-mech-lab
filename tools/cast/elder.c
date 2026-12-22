@@ -30,7 +30,16 @@ F eHead(V p0){V p=v(p0.x,p0.y-OY,p0.z-.006f);V a=v(fabsf(p.x),p.y,p.z);
   GR(.0012f,.0026f,v(.0250f,1.1290f,.1010f),v(.0380f,1.1210f,.0980f),v(.0520f,1.1220f,.0900f))   // 眼袋下緣
   GR(.0008f,.0018f,v(.0680f,1.1500f,.0830f),v(.0800f,1.1550f,.0680f))GR(.0008f,.0018f,v(.0680f,1.1470f,.0830f),v(.0810f,1.1460f,.0660f))GR(.0008f,.0018f,v(.0670f,1.1430f,.0830f),v(.0790f,1.1370f,.0680f))
   float fw=ss(.046f,.026f,a.x);for(int i=0;i<3;i++){float yy=1.2010f+i*.0085f+.10f*a.x*a.x*(i-1)*4+.0008f*sinf(p.x*120+i*2);float q2=(p.y-yy)/.0020f;d+=.0009f*fw*expf(-q2*q2);}}
-  V e=sub(a,v(.107f,1.122f,-.010f));e=rotY(e,-.38f);float er=ell(e,v(.006f,0,0),v(.0085f,.0300f,.0195f));er=smax(er,-ell(e,v(.0145f,.004f,.003f),v(.0075f,.023f,.0145f)),.006f);er=smin(er,ell(e,v(.007f,-.0235f,.003f),v(.0085f,.013f,.0105f)),.008f);d=smin(d,er,.010f);
+  V e=sub(a,v(.1045f,1.122f,-.012f));if(len(e)<.06f){e=rotY(e,-.42f);e.y=e.y-.10f*e.z;  // 耳朵：e.x 向外, y 上, z 前
+   #define EP(Y,Z,X) v(X,Y,Z)
+   float er=ell(e,v(.0015f,.002f,-.002f),v(.0050f,.0270f,.0165f));er=smin(er,ell(e,v(.0030f,-.0225f,.0030f),v(.0048f,.0095f,.0085f)),.008f);   // 底板、耳垂
+   er=smax(er,-ell(e,v(.0085f,-.0030f,.0030f),v(.0085f,.0120f,.0085f)),.004f);                                                                 // 耳窩
+   er=smax(er,-ell(e,v(.0080f,.0150f,-.0010f),v(.0050f,.0085f,.0080f)),.004f);
+   V H[]={EP(.0010f,.0090f,.0035f),EP(.0100f,.0135f,.0050f),EP(.0215f,.0110f,.0065f),EP(.0285f,.0020f,.0072f),EP(.0255f,-.0095f,.0078f),EP(.0130f,-.0170f,.0082f),EP(-.0030f,-.0170f,.0076f),EP(-.0160f,-.0095f,.0060f),EP(-.0235f,-.0020f,.0046f)};
+   float hx=1;for(int i=0;i<8;i++)hx=smin(hx,cone(e,H[i],H[i+1],.0031f,.0031f-.0002f*(i>5)),.0015f);er=smin(er,hx,.0035f);                         // 耳輪
+   V G[]={EP(.0150f,-.0040f,.0055f),EP(.0060f,-.0092f,.0068f),EP(-.0060f,-.0090f,.0066f),EP(-.0135f,-.0020f,.0056f)};float ah=1;for(int i=0;i<3;i++)ah=smin(ah,cone(e,G[i],G[i+1],.0026f,.0026f),.002f);er=smin(er,ah,.004f);  // 對耳輪
+   er=smin(er,ell(e,v(.0050f,-.0045f,.0115f),v(.0036f,.0052f,.0034f)),.004f);                                                                   // 耳珠
+   d=smin(d,er,.0055f);}
   V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.085f,-.022f),v(0,1.265f,-.004f),.050f,.046f),.024f);
   d=smin(d,cone(n,v(.012f,1.125f,.020f),v(.040f,1.235f,-.006f),.010f,.014f),.022f);return d;}
 F eLeg(V a){float d=cone(a,v(.078f,.76f,-.004f),v(.082f,.415f,.004f),.084f,.066f);d=smin(d,cone(a,v(.082f,.415f,.004f),v(.086f,.10f,-.010f),.064f,.055f),.03f);return d;}
@@ -42,7 +51,7 @@ F elder(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(eS,mul(eD,UA)),wr=add(e
   case 0:return smax(eHead(p),1.085f-p.y,.004f);
   case 1:{V h=v(p.x,p.y-OY,p.z-.006f);float az=atan2f(fabsf(h.x),h.z+.02f);
     float up=ell(h,v(0,1.186f,-.020f),v(.1165f,.1150f,.1245f)),n=sqrtf(h.x*h.x/(.1165f*.1165f)+(h.z+.020f)*(h.z+.020f)/(.1245f*.1245f));float lo=(n-1+.10f*mx(0,1.186f-h.y)/.1f)*.118f;float sk=h.y>1.186f?up:lo;
-    float yl=1.234f-.030f*ss(.35f,.85f,az)-.070f*ss(.85f,1.35f,az)-.050f*ss(1.6f,2.3f,az);sk=smax(sk,yl-h.y,.016f);sk=smax(sk,-ell(h,v(0,1.12f,-.012f),v(.100f,.085f,.105f)),.006f);return curls(p,sk);}
+    float yl=1.240f-.030f*ss(.35f,.85f,az)-.057f*ss(.70f,1.22f,az)-.080f*ss(1.68f,1.98f,az);sk=smax(sk,yl-h.y,.016f);sk=smax(sk,-ell(h,v(0,1.12f,-.012f),v(.100f,.085f,.105f)),.006f);return curls(p,sk);}
   case 2:{float d=cone(a,eS,el,.041f,.034f);d=smin(d,ell(a,add(eS,mul(eD,.17f)),v(.041f,.041f,.038f)),.03f);d=smin(d,cone(a,el,wr,.0325f,.0215f),.014f);d=smin(d,ell(a,add(el,mul(eD,.055f)),v(.0355f,.0355f,.033f)),.025f);d=smin(d,hand(a,wr,eD,1.14f,0),.014f);return smax(d,.075f-dot(sub(a,eS),eD),.004f);}
   case 4:{float t=dot(sub(a,eS),eD),y=p.y,ang=atan2f(p.x,p.z);float d=eTorso(a)-.0125f;
     float B=ell(a,v(0,.70f,0),v(.176f,.14f,.142f));d=smin(d,smax(B,y-.80f,.03f),.06f);        // 下襬寬鬆

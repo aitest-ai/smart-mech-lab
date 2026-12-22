@@ -8,6 +8,7 @@ PLAN.md 是最早的規劃書。之後依使用者的回饋，辨識改成「在
 - 做法：`tools/cast/elder.c`（距離場雕塑）→ `elder.py`（網格、權重、臉色、眼睛、表情）→ `poser.py`（世界旋轉擺姿勢、CMU 動作捕捉、貼地與陷入檢查）→ `poses.py`（每個姿勢）→ `export.py`（花布與 GLB）。執行 `sh go.sh`，約 10 秒，不需要 Blender。CMU 的 BVH 放在 `mocap/`（未存進 repo）。
 - 驗收圖：`faces.py`（臉）、`pose4.py`（各姿勢各角度）、`house.py`（放進真的家裡，需要一個只呼叫 createStage 的暫用頁 `public/_e.html`，用完刪掉）。
 - 使用者意見：燙捲髮的密孔看了不舒服，已換成柔順短髮；比例要接近真人、不要太卡通，已改成約 6.5 頭身（`elder.py` 的 `HK` 控制頭的大小）。
+- 使用者意見：耳朵重雕（耳輪、耳窩、耳珠、耳垂），前面頭髮改成側分往兩側撥到耳後，後腦維持。
 - 已完成：阿嬤 Idle、Sit、Lie、Fallen（`public/models/new/granny.glb`，原點和朝向與舊模型一致，可直接替換）。`stage3d.js` 已支援眼皮骨頭和脫拖鞋，舊模型照常可用。
 - 線上版的小問題：題目 2 躺床時沒有枕頭（枕頭要等阿公載入才建立），分支已修；因為會影響照片，等換角色時一起上。
 - 下一步：使用者認可臉和身形 → 補 Walk、FallenSit、BedSit、SitUp → 阿公 → 門口訪客 → 重建 t2、t3、t4 檢定資料、簡報圖、難度檢查 → 合併到 `main`。題目 5 等換完再做。
