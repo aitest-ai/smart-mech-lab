@@ -1,9 +1,9 @@
-SEAT=.394
+LAP=globals().get('LAP',.098)
 def stand():
     p=Pose();p.rot('spine','x',1.5).rot('spine2','x',2.5).rot('chest','x',4).rot('neck','x',-1).rot('head','x',-5)
     for s,q in(('_l',1),('_r',-1)):
         p.rot('clav'+s,'z',-q*4);p.rot('thigh'+s,'x',-3).rot('shin'+s,'x',7);p.R['foot'+s]=p.R['toe'+s]=I
-        a=p.j('arm'+s);arm_ik(p,s,a+[q*.050,-.432,.055],[q*.45,0,-1],[-q*1,0,-.12],[q*.05,-1,.12],(16,20))
+        a=p.j('arm'+s);arm_ik(p,s,a+[q*.050,-.973*(UA+FA),.055],[q*.45,0,-1],[-q*1,0,-.12],[q*.05,-1,.12],(16,20))
     return ground(p)
 def sit():
     p=Pose();p.rot('hips','x',-7).rot('spine','x',4).rot('spine2','x',6).rot('chest','x',6).rot('neck','x',2).rot('head','x',-8)
@@ -11,7 +11,7 @@ def sit():
         m=np.array([q,1,1]);t=mapf(J['shin']*m-J['thigh']*m,[0,0,1],[q*.07,-.02,1],[0,1,0]);p.R['thigh'+s]=t;a=np.radians(fw);p.R['shin'+s]=mapf((J['foot']-J['shin'])*m,[0,0,1],[q*.02,-np.cos(a),np.sin(a)],[0,0,1]);p.R['foot'+s]=p.R['toe'+s]=I;p.rot('clav'+s,'z',-q*5)
     p.T[1]-=min(low(p,'foot_l'),low(p,'foot_r'))
     for s,q,fr in(('_l',1,.62),('_r',-1,.54)):
-        k=p.j('shin'+s);h=p.j('thigh'+s);n=np.array([q*.12,1,0]);w=h+(k-h)*fr+unit(n)*.098+[q*.012,0,0];arm_ik(p,s,w,[q*.62,-.25,-1],-n+[0,0,-.1],[-q*.30,-.16,1],(10,14))
+        k=p.j('shin'+s);h=p.j('thigh'+s);n=np.array([q*.12,1,0]);w=h+(k-h)*fr+unit(n)*LAP+[q*.012,0,0];arm_ik(p,s,w,[q*.62,-.25,-1],-n+[0,0,-.1],[-q*.30,-.16,1],(10,14))
         ax=np.cross(p.R['hand'+s].apply(d7*[q,1,1]),[0,1,0]);print('touch',s,touch(p,s,'arm',ax,0.0,16))
     return p
 def lie():
@@ -33,8 +33,8 @@ def fallen_sit():
     level(p,'thigh_r','foot_r',ref,lim=45)
     for _ in range(3):p.R['foot_l']=p.R['toe_l']=e('y',10);level(p,'thigh_l','foot_l',ref,lim=40)
     p.R['foot_l']=p.R['toe_l']=e('y',10);h=p.j('hips')
-    arm_ik(p,'_r',[h[0]-.375,ref+.050,h[2]-.115],[-.2,.2,-1],[0,-1,.05],[-.75,-.12,-.45],(3,4));print('fs',level(p,'arm_r','hand_r',ref,lim=20))
-    k=p.j('shin_l');arm_ik(p,'_l',k+[.030,.088,-.055],[.9,-.3,-.4],[-.12,-1,-.25],[-.25,-.35,1],(14,18));ax=np.cross(p.R['hand_l'].apply(d7),[0,1,0]);print('fs touch',touch(p,'_l','arm',ax,0.,25))
+    arm_ik(p,'_r',[h[0]-.845*(UA+FA),ref+.050,h[2]-.115],[-.2,.2,-1],[0,-1,.05],[-.75,-.12,-.45],(3,4));print('fs',level(p,'arm_r','hand_r',ref,lim=20))
+    k=p.j('shin_l');arm_ik(p,'_l',k+[.030,LAP-.010,-.055],[.9,-.3,-.4],[-.12,-1,-.25],[-.25,-.35,1],(14,18));ax=np.cross(p.R['hand_l'].apply(d7),[0,1,0]);print('fs touch',touch(p,'_l','arm',ax,0.,25))
     return ground(p)
 def bed_sit():
     """在床上坐起來：腿往前伸直、手放在大腿上"""
@@ -44,7 +44,7 @@ def bed_sit():
     ref=min(low(p,'butt'),low(p,'pelvis'))
     for s in('_l','_r'):level(p,'thigh'+s,'foot'+s,ref,lim=45)
     for s,q,fr in(('_l',1,.60),('_r',-1,.52)):
-        k=p.j('shin'+s);h=p.j('thigh'+s);n=np.array([q*.12,1,0]);arm_ik(p,s,h+(k-h)*fr+unit(n)*.098+[q*.012,0,0],[q*.62,-.25,-1],-n+[0,0,-.1],[-q*.30,-.10,1],(10,14));ax=np.cross(p.R['hand'+s].apply(d7*[q,1,1]),[0,1,0]);print('touch bs',touch(p,s,'arm',ax,0.,20))
+        k=p.j('shin'+s);h=p.j('thigh'+s);n=np.array([q*.12,1,0]);arm_ik(p,s,h+(k-h)*fr+unit(n)*LAP+[q*.012,0,0],[q*.62,-.25,-1],-n+[0,0,-.1],[-q*.30,-.10,1],(10,14));ax=np.cross(p.R['hand'+s].apply(d7*[q,1,1]),[0,1,0]);print('touch bs',touch(p,s,'arm',ax,0.,20))
     return ground(p)
 def sit_up(A,B,secs=3.0,fps=20):
     """躺著 → 手撐床坐起來：真人躺下的動作倒著播，頭尾接到 Lie 和 BedSit"""
@@ -56,5 +56,40 @@ def sit_up(A,B,secs=3.0,fps=20):
         for k in KEY:q.R[k]=half(K[j][1].R[k],K[j+1][1].R[k],u)
         q.lid=0;out.append(ground(q))
     return out
+def limb_dir(p,s,t,k,front):
+    m=np.array([1 if s=='_l' else -1,1,1]);p.R['thigh'+s]=mapf(J['shin']*m-J['thigh']*m,[0,0,1],t,front);p.R['shin'+s]=mapf((J['foot']-J['shin'])*m,[0,0,1],k,front)
+    x=p.R['shin'+s].apply([1,0,0]);p.R['foot'+s]=p.R['toe'+s]=Rot.from_rotvec(np.radians(28)*x)*p.R['shin'+s]
+SIDEWAYS=e('z',-90)   # 左側在下、頭朝 +x、臉朝 +z
+def lying_side():
+    p=Pose()
+    for k in KEY[1:]:p.R[k]=SIDEWAYS
+    return p
+def head_gap(p,s):
+    """手離頭多遠（負＝陷進去）"""
+    R,P=p.bones();i=bi['head'];x=p.verts(RG['hand'+s]);return at(0,R[i].inv().apply(x-P[i])+pos[i]).min()
+def side():
+    """側睡：頭在枕頭上、手放在臉旁邊、膝蓋微彎"""
+    p=lying_side();p.rot('spine','y',-5).rot('spine2','y',-6).rot('chest','y',-6).rot('neck','y',-4).rot('head','y',-4)
+    p.rot('clav_l',[0,1,0],-22).rot('clav_r',[0,1,0],-14)
+    limb_dir(p,'_l',[-1,0,.42],[-.80,0,-.62],[.42,0,1]);limb_dir(p,'_r',[-.82,.0,.62],[-.86,0,-.52],[.6,0,1]);h=p.j('hips')
+    for s in('_l','_r'):arm_ik(p,s,p.j('arm'+s)+[.02,0,.35],[-1,0,.3],[0,-1 if s=='_r' else 1,0],[1,0,.1],(6,8))
+    ref=flat(p,'pelvis','upper')
+    level(p,'thigh_l','legall_l',ref,lim=20,part='foot_l');level(p,'thigh_r','foot_r',ref+.010,lim=40)
+    level(p,'neck','head',ref+.105,lim=35);hd=p.j('head')
+    arm_ik(p,'_l',[hd[0]-.045,ref+.040,hd[2]+.215],[-1,-.1,.35],[0,1,-.05],[.96,.10,-.25],(6,10));level(p,'arm_l','lowarm_l',ref,lim=25,part='fore_l')
+    arm_ik(p,'_r',[h[0]+.235,ref+.055,h[2]+.330],[-.5,.9,.2],[0,-1,0],[.55,0,.8],(8,12));level(p,'fore_r','hand_r',ref,lim=30);p.lid=0;print('side',lowest_part(p));return ground(p)
+def floor_sit():
+    """側躺在涼蓆上看電視：手肘撐地、手托著頭"""
+    def torso(k):
+        p=lying_side();p.rot('spine','z',.9*k).rot('spine2','z',1.05*k).rot('chest','z',1.05*k);return p
+    ref=low(torso(0),'pelvis');best=min(np.arange(0,24,.5),key=lambda k:abs(torso(k).j('arm_l')[1]-(ref+UA*.60+.036)));p=torso(best);p.rot('chest','y',-6);print('torso',best)
+    limb_dir(p,'_l',[-1,0,.30],[-.93,0,-.36],[.3,0,1]);limb_dir(p,'_r',[-.80,.0,.60],[-.88,0,-.46],[.6,0,1]);level(p,'thigh_l','legall_l',ref,lim=25,part='foot_l');level(p,'thigh_r','foot_r',ref+.008,lim=45)
+    A=p.j('arm_l');dx=UA**2-(A[1]-ref-.036)**2;el=A+np.array([.88,0,.47])*np.sqrt(max(dx,0));el[1]=ref+.036;p.rot('neck','z',4)
+    def hold(q,k):
+        q=q.copy().rot('neck','z',k*.45).rot('head','z',k*.55);j=q.j('head')+q.R['head'].apply([.080,.000,.020]);f=unit(j-el);z=np.array([0,0,1.])
+        a=unit(el-A);b=f-a*(a@f);q.R['arm_l']=mapf(d7,z,a,b);q.R['fore_l']=mapf(d7,z,f,-(a-f*(f@a)));c=q.j('head')+q.R['head'].apply([0,.02,0]);w=q.j('hand_l');hand_dir(q,'_l',c-w,f+unit(q.R['head'].apply([.25,1,-.15]))*.6,(16,14));return q
+    K=np.arange(-20,50,2.);G=[head_gap(hold(p,k),'_l') for k in K];k=K[np.abs(np.array(G)+.002).argmin()];p=hold(p,k);print('hold',k,head_gap(p,'_l'),np.round(G,3)[::4])
+    h=p.j('hips');arm_ik(p,'_r',[h[0]+.20,ref+.055,h[2]+.300],[-.4,.9,.1],[0,-1,0],[.35,0,.94],(8,12));level(p,'fore_r','hand_r',ref,lim=30);print('fs',lowest_part(p));return ground(p)
 POSES={'Idle':stand(),'Sit':sit(),'Lie':lie(),'Fallen':fallen(),'FallenSit':fallen_sit(),'BedSit':bed_sit()}
+if OUT=='grandpa':POSES|={'Side':side(),'FloorSit':floor_sit()}
 CLIPS={'SitUp':sit_up(POSES['Lie'],POSES['BedSit'])}

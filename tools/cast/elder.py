@@ -205,7 +205,7 @@ def tube(Pt,r,col,b,mt,m=8):
         a=np.cross(t,[0,0,1.]);a/=np.linalg.norm(a)+1e-9;e=np.cross(t,a)
         for k in range(m+1):w=k/m*2*np.pi;d=np.cos(w)*a+np.sin(w)*e;v.append(p+d*q);n.append(d)
     v=np.array(v);n=np.array(n);push(mt,v,n,np.zeros((len(v),2)),np.tile(lin(rgb(col)),(len(v),1)),one(b,len(v)),fixf(v,n,gridf(len(Pt),m+1)))
-UPL,LOL=24,-29   # 上、下眼皮打開的位置（度）
+UPL,LOL=21,-29   # 上、下眼皮打開的位置（度）
 def eye(sg):
     s='_l' if sg>0 else '_r';ce=E*[sg,1,1];ring=[(0,'#120b08'),(15,'#120b08'),(15.01,'#3a2116'),(24,'#6b4128'),(30.5,'#54301d'),(30.51,'#2a1a14'),(34,'#2a1a14'),(34.01,'#fbf6ee'),(60,'#f6efe6'),(100,'#d6cac0')];an=[];cl=[]
     for (a,x),(b,y) in zip(ring,ring[1:]):
@@ -213,11 +213,11 @@ def eye(sg):
     an.append(100);cl.append(rgb(ring[-1][1]));m=36;an=np.radians(an);w=np.linspace(0,2*np.pi,m+1);d=np.stack([np.sin(an)[:,None]*np.cos(w),np.sin(an)[:,None]*np.sin(w),np.repeat(np.cos(an)[:,None],m+1,1)],-1).reshape(-1,3);d=Rot.from_euler('yx',[sg*3,2],degrees=True).apply(d)
     v=ce+d*ER;n=d/ER;n/=np.linalg.norm(n,axis=1,keepdims=True);C=np.repeat(np.array(cl),m+1,0)*(1-.40*ss(.20,.75,d[:,1]))[:,None];push('eye',v,n,np.zeros((len(v),2)),lin(C),one('head',len(v)),fixf(v,n,gridf(len(an),m+1)))
     for hx,hy,r in((-.24,.28,.0048),(.22,-.24,.0022)):
-        dd=np.array([hx,hy,1]);dd/=np.linalg.norm(dd);a,b=np.meshgrid(np.linspace(0,np.pi,8),np.linspace(0,2*np.pi,13),indexing='ij');q=np.stack([np.sin(a)*np.cos(b),np.sin(a)*np.sin(b),np.cos(a)*.35],-1).reshape(-1,3);v=ce+dd*ER+q*r;push('glow',v,q,np.zeros((len(v),2)),np.ones((len(v),3)),one('head',len(v)),fixf(v,q,gridf(8,13)))
+        dd=np.array([hx,hy,1]);dd/=np.linalg.norm(dd);a,b=np.meshgrid(np.linspace(0,np.pi,8),np.linspace(0,2*np.pi,13),indexing='ij');q=np.stack([np.sin(a)*np.cos(b),np.sin(a)*np.sin(b),np.cos(a)*.12],-1).reshape(-1,3);v=ce+dd*ER+q*r;push('glow',v,q,np.zeros((len(v),2)),np.ones((len(v),3)),one('head',len(v)),fixf(v,q,gridf(8,13)))
     for lo,hi,b in((UPL,UPL+88,'lid'+s),(-125,LOL,'head')):
-        al=np.radians(np.linspace(lo,hi,14));be=np.linspace(.02,np.pi-.02,26);A,B=np.meshgrid(al,be,indexing='ij');d=np.stack([np.cos(B),np.sin(B)*np.sin(A),np.sin(B)*np.cos(A)],-1).reshape(-1,3);v=ce+d*ER*[1.06,1.065,1.065];n=d/ER;n/=np.linalg.norm(n,axis=1,keepdims=True)
+        al=np.radians(np.linspace(lo,hi,14));be=np.linspace(.02,np.pi-.02,26);A,B=np.meshgrid(al,be,indexing='ij');d=np.stack([np.cos(B),np.sin(B)*np.sin(A),np.sin(B)*np.cos(A)],-1).reshape(-1,3);LR=ER*[1.06,1.065,1.065] if b=='head' else np.array([ER[0]*1.06,ER[2]*1.065,ER[2]*1.065]);v=ce+d*LR;n=d/ER;n/=np.linalg.norm(n,axis=1,keepdims=True)
         C=np.tile(rgb('#eab896'),(len(v),1));push('AgedSkin',v,n,v[:,:2]/.055,lin(C),one(b,len(v)),fixf(v,n,gridf(14,26)))
-        be=np.linspace(.14,np.pi-.14,22);al=np.radians(lo if b!='head' else hi);d=np.stack([np.cos(be),np.sin(be)*np.sin(al),np.sin(be)*np.cos(al)],-1);out=np.cos(be)*sg;Pt=ce+d*ER*1.08
+        be=np.linspace(.14,np.pi-.14,22);al=np.radians(lo if b!='head' else hi);d=np.stack([np.cos(be),np.sin(be)*np.sin(al),np.sin(be)*np.cos(al)],-1);out=np.cos(be)*sg;Pt=ce+d*(ER if b=='head' else np.array([ER[0],ER[2],ER[2]]))*1.08
         if b!='head':Pt[:,0]+=sg*.0022*ss(.6,1,out);Pt[:,1]-=.0012*ss(.6,1,out);tube(Pt,.0015*(.35+.65*np.sin(be)**.6),'#4a342c',b,'dark')
         else:tube(Pt,.0011*(.3+.7*np.sin(be)**.6),'#c58a70',b,'AgedSkin')
 eye(1);eye(-1)

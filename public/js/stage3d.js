@@ -108,11 +108,11 @@ export async function createStage(container) {
   // 家裡的長輩：阿嬤（ma）一開始就載入，阿公（pa）題目 4 才下載。gran、mixer、gHead… 永遠指向目前在場的那一位
   const elders = {};
   function makeElder(G, k) {
-    const root = G.scene, faces = []; if (k === 'pa') root.scale.setScalar(0.94); // 阿公比較高，縮一點才坐得進同一張沙發
+    const root = G.scene, faces = []; if (k === 'pa' && !root.getObjectByName('grandpa_watch')) root.scale.setScalar(0.94); // 阿公比較高，縮一點才坐得進同一張沙發
     root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length) faces.push(o); } });
     root.visible = false; scene.add(root);
     const skin = []; root.traverse(o => { if (o.isMesh && /AgedSkin/.test(o.material.name)) skin.push(o.material); });
-    let shoe = null; root.traverse(o => { if (o.isMesh && /shoes/.test(o.material.name)) shoe = o; }); const lids = ['lid_l', 'lid_r'].map(n => root.getObjectByName(n)).filter(Boolean), feet = !!root.getObjectByName('granny_sock'); // 自製角色：眼皮是骨頭、腳上本來就有襪子 // 在涼蓆、坐墊上要脫鞋：換成襪子
+    let shoe = null; root.traverse(o => { if (o.isMesh && /shoes/.test(o.material.name)) shoe = o; }); const lids = ['lid_l', 'lid_r'].map(n => root.getObjectByName(n)).filter(Boolean), feet = ['granny_sock', 'grandpa_AgedSkinFeet'].some(n => root.getObjectByName(n)); // 自製角色：眼皮是骨頭、腳上本來就有襪子 // 在涼蓆、坐墊上要脫鞋：換成襪子
     return (elders[k] = { lids, feet, shoe, shoe0: shoe && shoe.material, sock: new THREE.MeshStandardMaterial({ color: '#8d949c', roughness: 0.95 }), root, faces, skin, mixer: new THREE.AnimationMixer(root), clips: Object.fromEntries(G.animations.map(c => [c.name, c])), head: root.getObjectByName('head'), action: null, mood: {} });
   }
   makeElder(granG, 'ma'); let elder = elders.ma, gran = elder.root, mixer = elder.mixer, clips = elder.clips, gHead = elder.head, granAction = null, paLoad = null;
@@ -140,7 +140,7 @@ export async function createStage(container) {
   // 表情（只給人看，拍辨識照片時一律還原成沒有表情）
   const MOOD = { calm: { mouthSmile: 0.4, browInnerUp: 0.15 }, smile: { mouthSmile: 1, browInnerUp: 0.35 }, worry: { browInnerUp: 1, mouthFrown: 0.5 }, hurt: { browInnerUp: 1, mouthFrown: 0.8, eyeBlinkLeft: 0.45, eyeBlinkRight: 0.45 }, sleep: { mouthSmile: 0.25, eyeBlinkLeft: 1, eyeBlinkRight: 1 } };
   let blinkT = 0; const XAX = new THREE.Vector3(1, 0, 0);
-  function showMood(on) { for (const m of elder.faces) for (const k in m.morphTargetDictionary) { let v = on ? elder.mood[k] || 0 : 0; if (on && /Blink/.test(k)) v = Math.max(v, blinkT); m.morphTargetInfluences[m.morphTargetDictionary[k]] = v; } for (const l of elder.lids) l.quaternion.setFromAxisAngle(XAX, on ? Math.max(elder.mood.eyeBlinkLeft || 0, blinkT) * 0.98 : 0); }
+  function showMood(on) { for (const m of elder.faces) for (const k in m.morphTargetDictionary) { let v = on ? elder.mood[k] || 0 : 0; if (on && /Blink/.test(k)) v = Math.max(v, blinkT); m.morphTargetInfluences[m.morphTargetDictionary[k]] = v; } for (const l of elder.lids) l.quaternion.setFromAxisAngle(XAX, on ? Math.max(elder.mood.eyeBlinkLeft || 0, blinkT) * 0.92 : 0); }
   function mood(name, ms = 350) { const to = MOOD[name] || {}, E = elder, from = { ...E.mood }, ks = new Set([...Object.keys(from), ...Object.keys(to)]); if (!ms) { E.mood = { ...to }; return; } return tween(ms, t => { for (const k of ks) E.mood[k] = lerp(from[k] || 0, to[k] || 0, t); }); }
   function headRestore() { if (hd.done && gHead.quaternion.equals(hd.done)) gHead.quaternion.copy(hd.base); hd.done = null; }
   const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), eu = new THREE.Euler();

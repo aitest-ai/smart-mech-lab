@@ -41,8 +41,8 @@ def strands():
     for sg,am in((1.2,.5),(3,.6),(9,.8)):
         b=gf(R.normal(0,1,(9,512)),sg,axis=1,mode='wrap');b/=b.std();t=np.linspace(0,8,256);i=np.minimum(t.astype(int),7);f=(t-i)[:,None];b[8]=b[0];a+=am*(b[i]*(1-f)+b[i+1]*f)
     a/=a.std();c=np.clip(.88+.042*a,.55,1);col=np.stack([c*255,c*254,c*252],-1).astype(np.uint8);return png(Image.fromarray(col)),png(nmap(a,.10))
-sc,sn=strands()
-fb,fm=fabric();open('out/fabric.jpg','wb').write(fb);imgs={'weave':(png(nmap(weave,.5)),'image/png'),'blouse':(fb,fm),'hairc':(sc,'image/png'),'hairn':(sn,'image/png')}
+sc,sn=globals().get('make_strands',strands)()
+fb,fm=globals().get('make_fabric',fabric)();open('out/fabric.jpg','wb').write(fb);imgs={'weave':(png(nmap(weave,.5)),'image/png'),'blouse':(fb,fm),'hairc':(sc,'image/png'),'hairn':(sn,'image/png')}
 buf=bytearray();G=dict(asset=dict(version='2.0',generator='smart-mech-lab elder.py'),extensionsUsed=['KHR_texture_transform'],scene=0,scenes=[dict(nodes=[NB])],nodes=[],meshes=[],skins=[],accessors=[],bufferViews=[],materials=[],textures=[],images=[],samplers=[dict(wrapS=10497,wrapT=10497,magFilter=9729,minFilter=9987)],animations=[])
 def bv(b,t=None):
     while len(buf)%4:buf.append(0)
@@ -55,7 +55,7 @@ def acc(a,ty,t=None,norm=False,mm=False):
     G['accessors'].append(d);return len(G['accessors'])-1
 ti={}
 for k,(b,mm) in imgs.items():G['images'].append(dict(bufferView=bv(b),mimeType=mm,name=k));G['textures'].append(dict(source=len(G['images'])-1,sampler=0));ti[k]=len(G['textures'])-1
-MD=dict(AgedSkin=.60,hair=.55,blouse=.90,pants=.92,sock=.95,shoes=.70,trim=.6,brow=.8,jade=.18,eye=.07,dark=.6,glow=.2,mouth=.6);tris=0;ALL=[]
+MD=dict(AgedSkinFeet=.62,watch=.35,AgedSkin=.60,hair=.55,blouse=.90,pants=.92,sock=.95,shoes=.70,trim=.6,brow=.8,jade=.18,eye=.07,dark=.6,glow=.2,mouth=.6);tris=0;ALL=[]
 MN=['mouthSmile','mouthFrown','browInnerUp']
 for m,l in prim.items():
     off=0;F_=[]

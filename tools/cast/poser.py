@@ -48,11 +48,11 @@ class Pose:
 rs0=np.random.RandomState(0)
 def region(bones,tags=None,n=900,cond=None):
     m=W_[:,[bi[b] for b in bones]].sum(1)>.6
-    if tags:m&=np.isin(TAG,[MT.index(t) for t in tags])
+    if tags:m&=np.isin(TAG,[MT.index(t) for t in tags if t in MT])
     if cond is not None:m&=cond(V_)
     ix=np.where(m)[0];return ix if len(ix)<=n else rs0.choice(ix,n,False)
 RG={'pelvis':region(['hips','hp_l','hp_r'],['pants','blouse'],1500,lambda v:v[:,2]<.02),'butt':region(['hips','hp_l','hp_r'],['pants'],1500),'back':region(['chest','spine2'],['blouse'],1500),'head':region(['head'],['hair','AgedSkin'],2500),'belly':region(['hips','spine'],['blouse'],1200)}
-for s in('_l','_r'):RG|={'hand'+s:region(['hand'+s,'f1'+s,'f2'+s,'th1'+s],None,900),'foot'+s:region(['foot'+s,'toe'+s],['shoes','sock'],1200),'fore'+s:region(['fa'+s,'fb'+s,'fore'+s],None,500),'shin'+s:region(['shin'+s,'kn'+s],['pants'],500),'thigh'+s:region(['thigh'+s,'hp'+s],['pants'],600)}
+for s in('_l','_r'):RG|={'hand'+s:region(['hand'+s,'f1'+s,'f2'+s,'th1'+s],None,900),'foot'+s:region(['foot'+s,'toe'+s],['shoes','sock','AgedSkinFeet'],1200),'fore'+s:region(['fa'+s,'fb'+s,'fore'+s],None,500),'shin'+s:region(['shin'+s,'kn'+s],['pants'],500),'thigh'+s:region(['thigh'+s,'hp'+s],['pants'],600)}
 for s in('_l','_r'):RG|={'armall'+s:region(['arm0'+s,'arm'+s,'el'+s,'fa'+s,'fb'+s,'fore'+s,'hand'+s,'f1'+s,'f2'+s,'th1'+s],None,1600),'legall'+s:region(['thigh'+s,'kn'+s,'shin'+s,'foot'+s,'toe'+s],None,2600)}
 RG['upper']=region(['chest','spine2','clav_l','clav_r','sh_l','sh_r','arm0_l','arm0_r','arm_l','arm_r'],['blouse'],2600)
 for s in('_l','_r'):RG|={'lowarm'+s:region(['el'+s,'fa'+s,'fb'+s,'fore'+s],None,700)}
