@@ -9,7 +9,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);g=b.new_page(viewport=dict(width=W,height=HH));g.set_default_timeout(200000);g.on('pageerror',lambda e:print('ERR',e));g.goto(f'http://127.0.0.1:{sv.server_port}/view.html');g.wait_for_function('window.OK')
     L=dict(son=6.4,dau=6.0,courier=5.6,man=6.6,woman=6.6)
     for k in range(N):
-        t=k/F;az=0 if t<6.4 else 32;c=[dict(f=f'people/{w}.glb',look=LK[l],t=t%L[w],az=az,el=3,y=y,D=4.35,x=-.06 if w in('son','dau') else 0) for w,l,y,_ in WHO]
+        t=k/F;az=0 if t<6.4 else 32;c=[dict(f=f'people/{w}.glb',look=LK[l],t=t%L[w],az=az,el=3,y=y,D=4.75,x=-.17 if w=='son' else -.12 if w=='dau' else 0,nofloor=False) for w,l,y,_ in WHO]
         ff.stdin.write(base64.b64decode(g.evaluate("async a=>{await shoot(...a);return document.getElementById('c').toDataURL('image/jpeg',.93).split(',')[1]}",[c,5,W,HH])))
     b.close()
 ff.stdin.close();ff.wait()
