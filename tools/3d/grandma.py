@@ -298,15 +298,30 @@ def settle(bone, side, target=0.015, axis=(1, 0, 0), part='hand_'):
         if abs(d) < 0.008: break
         rot(bone, axis, 2); d2 = hand_low(side, part) - target
         if abs(d2) > abs(d): rot(bone, axis, -4)
+def level(bone, part, side, axis, ref, lim=45, r=0.13):
+    """轉動 bone，讓手／腳／頭附近的最低點（含衣服鞋子）落在高度 ref"""
+    nm = part + side; tot = 0; st = 3.0
+    err = lambda: low_all(lambda p, h=A.matrix_world @ PB[nm].head: (p - h).length < r) - ref
+    e = err()
+    while st > 0.2 and abs(e) > 0.004:
+        for sg in (1, -1):
+            if abs(tot + sg * st) > lim: continue
+            rot(bone, axis, sg * st); e2 = err()
+            if abs(e2) < abs(e): e = e2; tot += sg * st; break
+            rot(bone, axis, -sg * st)
+        else: st /= 2
+    print('LEVEL', bone, round(e, 3), 'deg', round(tot, 1)); return e
 def pose_fallen():  # 跌倒在地上：側躺、膝蓋彎、一隻手往前伸（先擺四肢，最後整個人倒向側邊）
     reset(); legs_straight()
     rot('thigh_l', X, -45); rot('calf_l', X, 70); rot('thigh_r', X, -20); rot('calf_r', X, 35)
     rot('upperarm_r', X, -80); rot('lowerarm_r', X, -15); rot('upperarm_l', X, -40); rot('lowerarm_l', X, -70)
     rot('spine_03', X, 10); rot('head', X, -10)
-    p = PB['pelvis'].matrix.to_translation(); rot('pelvis', Y, 88, about=p)
-    settle('upperarm_r', 'r'); settle('thigh_r', 'r', 0.03, (0, 1, 0), 'foot_')
+    p = PB['pelvis'].matrix.to_translation(); rot('pelvis', Y, 93, about=p)
+    trunk = lambda: low_all(lambda q, c=A.matrix_world @ PB['pelvis'].head: abs(q.x - c.x) < 0.16 and abs(q.y - c.y) < 0.2)  # 身體著地的高度，手腳都對齊它
+    level('thigh_r', 'foot_', 'r', (0, 1, 0), trunk()); level('neck_01', 'head', '', (0, 1, 0), trunk() + 0.02, 24, 0.2)
+    level('upperarm_r', 'hand_', 'r', (1, 0, 0), trunk(), 70); level('upperarm_l', 'hand_', 'l', (1, 0, 0), trunk(), 60)
     twist_palm('r', (0, 0, -1)); twist_palm('l', (0, 0.3, -1))  # 掌心朝地板
-    settle('upperarm_r', 'r'); relax_hand('l', 0.35); relax_hand('r', 0.15)
+    level('upperarm_r', 'hand_', 'r', (1, 0, 0), trunk()); relax_hand('l', 0.35); relax_hand('r', 0.15); level('upperarm_r', 'hand_', 'r', (1, 0, 0), trunk()); level('upperarm_l', 'hand_', 'l', (1, 0, 0), trunk())
 def region_low(pred):
     dg = bpy.context.evaluated_depsgraph_get(); e = BODY.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world
     pts = [W @ v.co for v in m.vertices]; e.to_mesh_clear()
@@ -333,12 +348,14 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
     aim('upperarm_l', (0.1, -0.2, -1)); rot('lowerarm_l', X, -50); print('REACH knee', round(reach('l', tgt), 3))
     fa = bdir('lowerarm_l'); aim('hand_l', (fa.x * 0.3, fa.y, -0.5)); twist_palm('l', (0.15, 0, -1))
     relax_hand('l', 0.3); relax_hand('r', 0.12)
-def pose_bed_sit():  # 在床上坐起來：上半身直起來、腿往前伸、雙手放在大腿上
+def pose_bed_sit(drop=0.0):  # 在床上坐起來：上半身直起來、腿往前伸、雙手放在大腿上
     reset(); legs_straight(0.06)
     for s in 'lr': rot('thigh_' + s, X, -84); rot('calf_' + s, X, 8)
     rot('spine_01', X, -6); rot('spine_03', X, 6); rot('head', X, 4)
+    c = A.matrix_world @ PB['pelvis'].head; seat = low_all(lambda q: abs(q.x) < 0.2 and q.y > c.y - 0.12)  # 屁股貼著床，腳跟對齊（坐在墊子上時腳跟低 drop）
+    for s in 'lr': level('thigh_' + s, 'foot_', s, X, seat - drop)
     for s, sx in (('l', 1), ('r', -1)):
-        th = PB['thigh_' + s]; p = th.head.lerp(th.tail, 0.62); tgt = Vector((p.x - sx * 0.01, p.y, surf_top(p.x - sx * 0.01, p.y) + 0.035))
+        th = PB['thigh_' + s]; p = th.head.lerp(th.tail, 0.62); tgt = Vector((p.x - sx * 0.01, p.y, surf_top(p.x - sx * 0.01, p.y) + 0.012))
         aim('upperarm_' + s, (sx * 0.12, -0.1, -1)); rot('lowerarm_' + s, X, -40); print('REACH bed', s, round(reach(s, tgt), 3))
         fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x * 0.3, fa.y, -0.4)); twist_palm(s, (sx * 0.15, 0, -1)); relax_hand(s, 0.3)
 def bake(name, poser, frames=120, breathe=1.0):

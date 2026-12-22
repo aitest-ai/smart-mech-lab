@@ -154,9 +154,9 @@ export async function createStage(container) {
     const a = A[at] || A.Seat_Sofa; gran.visible = true; if (elder.shoe) elder.shoe.material = /^(Side|FloorSit|Lie)$/.test(pose) ? elder.sock : elder.shoe0; headRestore(); hd.yaw = hd.nod = 0;
     gran.position.copy(a.p); gran.rotation.set(0, a.face, 0);
     if (pose === 'Side') gran.position.y += 0.026; // 躺在涼蓆上（涼蓆在地毯上面）
-    if (pose === 'FloorSit') { gran.position.y += 0.05; gran.position.addScaledVector(new THREE.Vector3(Math.sin(a.face), 0, Math.cos(a.face)), 0.16); if (habit.FloorSit) habit.FloorSit.position.copy(gran.position).y -= 0.035; }
+    if (pose === 'FloorSit') { gran.position.y += 0.012; gran.position.addScaledVector(new THREE.Vector3(Math.sin(a.face), 0, Math.cos(a.face)), 0.16); if (habit.FloorSit) habit.FloorSit.position.copy(gran.position).y += 0.015; }
     if (pose === 'Side' && habit.Side) habit.Side.position.y += 0.014;
-    const clip = clips[pose === 'FloorSit' ? 'BedSit' : pose] || clips.Idle; if (granAction && granAction.getClip() === clip) return;
+    const clip = clips[pose] || clips.Idle; if (granAction && granAction.getClip() === clip) return;
     const next = mixer.clipAction(clip); next.reset().setLoop(THREE.LoopRepeat).play();
     mixer.stopAllAction(); next.play(); granAction = next;
   }
