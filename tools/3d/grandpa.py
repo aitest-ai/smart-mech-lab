@@ -1,3 +1,4 @@
+import re
 # 阿嬤角色：從 3dcodeverse-lab 的 taiwan-oldman-review 0.3.0（MakeHuman CC0 長者）改成女性長者。
 # 用法：python3 grandma.py  → out/grandma.blend、out/grandma.glb、out/grandma.json
 # 素材：MakeHuman / MPFB2 的 CC0 體型目標（universal 與 asian、female-old 對 male-old 的差）。
@@ -235,12 +236,64 @@ def legs_straight(spread=0.05):
     foot = {s: bdir('foot_' + s) for s in 'lr'}
     for s, sx in (('l', 1), ('r', -1)):
         aim('thigh_' + s, (sx * spread, 0.0, -1)); aim('calf_' + s, (sx * spread * 0.5, 0.03, -1)); aim('foot_' + s, foot[s])
+from mathutils.bvhtree import BVHTree
+_dom = {}
+def dom(o):
+    """每個頂點主要跟著哪根骨頭"""
+    if o.name not in _dom:
+        nm = {g.index: g.name for g in o.vertex_groups}
+        _dom[o.name] = [nm[max(v.groups, key=lambda g: g.weight).group] if v.groups else '' for v in o.data.vertices]
+    return _dom[o.name]
+def cloth():
+    """上衣（不含袖子）和褲子的表面"""
+    dg = bpy.context.evaluated_depsgraph_get(); V, F = [], []
+    for o in (shirt, pants):
+        d = dom(o); e = o.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world; b = len(V); V += [W @ v.co for v in m.vertices]
+        F += [[b + i for i in p.vertices] for p in m.polygons if not any(re.search('arm|hand|clav', d[i]) for i in p.vertices)]
+        e.to_mesh_clear()
+    return BVHTree.FromPolygons(V, F)
+def pen(side, bvh, detail=False):
+    """手臂（手肘以下，加上手肘附近的上臂）陷進衣服最深幾公尺"""
+    dg = bpy.context.evaluated_depsgraph_get(); e = BODY.evaluated_get(dg); m = e.to_mesh(); W = e.matrix_world; d = dom(BODY); el = A.matrix_world @ PB['lowerarm_' + side].head
+    worst = 0; at = ''
+    for i, v in enumerate(m.vertices):
+        g = d[i]
+        if not g.endswith('_' + side) or not re.match('lowerarm|hand|index|middle|ring|pinky|thumb|upperarm', g): continue
+        p = W @ v.co
+        if g.startswith('upperarm') and (p - el).length > 0.09: continue
+        c, n, _, dist = bvh.find_nearest(p, 0.05)
+        if c is not None and dist > worst and (p - c).dot(n) < -0.75 * dist: worst = dist; at = g  # 只算真的在布料正後方的點（下襬、袖口邊緣不算）
+    e.to_mesh_clear(); return (worst, at) if detail else worst
+def arm_ik(s, T, out):
+    """手腕放到 T；手肘朝下、朝後，再往外張開 out 度"""
+    sx = 1 if s == 'l' else -1; S = PB['upperarm_' + s].head.copy(); T = Vector(T); L1 = (PB['lowerarm_' + s].head - S).length; L2 = (PB['hand_' + s].head - PB['lowerarm_' + s].head).length
+    u = T - S; D = min(u.length, (L1 + L2) * 0.995); u.normalize(); a = (L1 * L1 - L2 * L2 + D * D) / (2 * D); h = math.sqrt(max(0, L1 * L1 - a * a)); r = math.radians(out)
+    q = Vector((sx * math.sin(r), 0.35 * math.cos(r), -math.cos(r))); q = (q - u * q.dot(u)).normalized(); E = S + u * a + q * h
+    aim('upperarm_' + s, E - S); aim('lowerarm_' + s, S + u * D - PB['lowerarm_' + s].head)
+def rest_hand(s, k, ok=0.004):
+    """手輕輕放在大腿上（k＝大腿的哪裡），手臂不能穿過衣服：先找手肘張開多少，不夠再把手往前、往外挪"""
+    sx = 1 if s == 'l' else -1; b = cloth(); best = None
+    def put(o, dx, dk, up):
+        th = PB['thigh_' + s]; p = th.head.lerp(th.tail, k + dk); x = p.x + sx * dx; T = Vector((x, p.y, surf_top(x, p.y) + 0.03 + up)); arm_ik(s, T, o)
+        fa = bdir('lowerarm_' + s); td = (th.tail - th.head).normalized(); aim('hand_' + s, (fa.x * 0.2 + td.x, td.y, td.z - 0.12)); twist_palm(s, (sx * 0.1, 0, -1)); relax_hand(s, 0.3); return pen(s, b)
+    import itertools
+    for dk, up, dx, o in itertools.product((0, 0.08, 0.16), (0, 0.012), (0, 0.02), (15, 30, 45, 60)):
+        e = put(o, dx, dk, up)
+        if best is None or e < best[0] - 0.001: best = (e, o, dx, dk, up)
+        if e <= ok: break
+    print('REST', s, 'pen', round(put(*best[1:]), 4), best[1:])
+def free_arm(s, ok=0.004, lim=30):
+    """手臂垂著或躺著的姿勢：往外轉到不碰衣服"""
+    b = cloth(); t = 0; sg = -1 if s == 'l' else 1
+    while pen(s, b) > ok and t < lim: rot('upperarm_' + s, (0, 1, 0), sg * 1.5); t += 1.5
+    print('FREE', s, 'pen', round(pen(s, b), 4), 'deg', t)
 def pose_stand():  # 站著：兩腳併攏、手臂自然垂下、身體微微前傾
     reset(); legs_straight(0.045); stoop(0.35)
     for s, sx in (('l', 1), ('r', -1)):
         aim('upperarm_' + s, (sx * 0.12, 0.04, -1)); aim('lowerarm_' + s, (sx * 0.02, -0.16, -1))
         fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x - sx * 0.05, fa.y, fa.z))
         twist_palm(s, (-sx, 0.2, 0)); relax_hand(s, 0.35)
+    for s in 'lr': free_arm(s)
     rot('head', X, 4)
 def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳底平放在地上，雙手放鬆擱在大腿上
     reset(); bpy.context.view_layer.update()
@@ -257,23 +310,26 @@ def pose_sit():  # 坐在椅子或沙發上：骨盆擺正、兩腿對稱、腳�
             aim('calf_' + s, (sx * 0.04, -math.sin(math.radians(fwd)), -math.cos(math.radians(fwd))))
             aim('foot_' + s, REST_FOOT[s])
     legs(0.06, 6)  # 大腿微微往膝蓋低一點、小腿稍微往前；之後 bake 會把整個人往下放到腳底貼地
-    for s, sx in (('l', 1), ('r', -1)):
-        th = PB['thigh_' + s]; knee = th.tail; hip = th.head
-        tgt = hip.lerp(knee, 0.55); tgt = Vector((tgt.x - sx * 0.01, tgt.y, surf_top(tgt.x - sx * 0.01, tgt.y) + 0.035))
-        aim('upperarm_' + s, (sx * 0.1, 0.05, -1)); rot('lowerarm_' + s, X, -45)
-        print('REACH', s, round(reach(s, tgt), 3))
-        fa = bdir('lowerarm_' + s); aim('hand_' + s, Vector((fa.x * 0.3, fa.y, -0.45)))  # 手掌順著大腿往膝蓋、微微往下貼著腿
-        twist_palm(s, (sx * 0.15, 0, -1)); relax_hand(s, 0.3)
+    for s in 'lr': rest_hand(s, 0.6)
 def pose_lie():  # 躺在床上休息：平躺、膝蓋微彎、手臂貼著身體、手放在肚子旁邊
     reset(); legs_straight(0.06)
     for s, sx in (('l', 1), ('r', -1)):
         aim('upperarm_' + s, (sx * 0.2, 0.06, -1)); aim('lowerarm_' + s, (sx * 0.14, 0.02, -1))
         fa = bdir('lowerarm_' + s); aim('hand_' + s, fa)
         twist_palm(s, (-sx * 0.4, 1, 0)); relax_hand(s, 0.3)  # 躺平後掌心朝床
+    for s in 'lr': free_arm(s)
     p = PB['pelvis'].matrix.to_translation()
     rot('pelvis', X, -90, about=p)
     for s in ('l', 'r'): rot('thigh_' + s, X, -14); rot('calf_' + s, X, 26)
     rot('head', X, -8)
+    c = A.matrix_world @ PB['pelvis'].head; bed = low_all(lambda q: (q - c).length < 0.25)  # 手放到床面上
+    b = cloth()
+    for s, sx in (('l', 1), ('r', -1)):
+        level('upperarm_' + s, 'hand_', s, (1, 0, 0), bed); t = 0
+        while pen(s, b) > 0.004 and t < 24:  # 平躺時往外張開
+            x0 = sx * PB['hand_' + s].head.x; rot('upperarm_' + s, (0, 0, 1), 2); t += 2
+            if sx * PB['hand_' + s].head.x < x0: rot('upperarm_' + s, (0, 0, 1), -4)
+        level('upperarm_' + s, 'hand_', s, (1, 0, 0), bed); print('LIE', s, 'deg', t)
 def hand_low(side, part='hand_'):
     """手掌（或腳掌）附近頂點的最低高度（相對於目前的最低點）"""
     h = A.matrix_world @ PB[part + side].head
@@ -331,20 +387,15 @@ def pose_fallen_sit():  # 跌坐在地上：臀部著地、腿往前伸、一手
             if abs(heel - 0.012) < 0.006: break
             rot('thigh_' + s, X, -1.5 if heel < 0.012 else 1.5)
     settle('upperarm_r', 'r'); twist_palm('r', (0, 0, -1))
-    kn = PB['calf_l'].head; tgt = Vector((kn.x - 0.01, kn.y + 0.06, surf_top(kn.x - 0.01, kn.y + 0.06) + 0.035))
-    aim('upperarm_l', (0.1, -0.2, -1)); rot('lowerarm_l', X, -50); print('REACH knee', round(reach('l', tgt), 3))
-    fa = bdir('lowerarm_l'); aim('hand_l', (fa.x * 0.3, fa.y, -0.5)); twist_palm('l', (0.15, 0, -1))
-    relax_hand('l', 0.3); relax_hand('r', 0.12)
+    rest_hand('l', 0.75)
+    relax_hand('r', 0.12)
 def pose_bed_sit(drop=0.0):  # 在床上坐起來：上半身直起來、腿往前伸、雙手放在大腿上
     reset(); legs_straight(0.06)
     for s in 'lr': rot('thigh_' + s, X, -84); rot('calf_' + s, X, 8)
     rot('spine_01', X, -6); rot('spine_03', X, 6); rot('head', X, 4)
     c = A.matrix_world @ PB['pelvis'].head; seat = low_all(lambda q: abs(q.x) < 0.2 and q.y > c.y - 0.12)  # 屁股貼著床，腳跟對齊（坐在墊子上時腳跟低 drop）
     for s in 'lr': level('thigh_' + s, 'foot_', s, X, seat - drop)
-    for s, sx in (('l', 1), ('r', -1)):
-        th = PB['thigh_' + s]; p = th.head.lerp(th.tail, 0.62); tgt = Vector((p.x - sx * 0.01, p.y, surf_top(p.x - sx * 0.01, p.y) + 0.012))
-        aim('upperarm_' + s, (sx * 0.12, -0.1, -1)); rot('lowerarm_' + s, X, -40); print('REACH bed', s, round(reach(s, tgt), 3))
-        fa = bdir('lowerarm_' + s); aim('hand_' + s, (fa.x * 0.3, fa.y, -0.4)); twist_palm(s, (sx * 0.15, 0, -1)); relax_hand(s, 0.3)
+    for s in 'lr': rest_hand(s, 0.62)
 def pose_floor_sit(): pose_bed_sit(0.085)  # 坐在地上的坐墊看電視：屁股在墊子上、腳放地板
 def pose_side():  # 側睡：膝蓋微彎、下面的手墊在枕頭邊、上面的手放在身前
     reset(); legs_straight()
@@ -354,10 +405,13 @@ def pose_side():  # 側睡：膝蓋微彎、下面的手墊在枕頭邊、上面
     rot('spine_03', X, 10); rot('neck_01', X, 8)
     p = PB['pelvis'].matrix.to_translation(); rot('pelvis', Y, 90, about=p)
     rot('head', Y, -9); twist_palm('r', (0, 0, 1)); relax_hand('l', 0.35); relax_hand('r', 0.25)
+    c = A.matrix_world @ PB['pelvis'].head; mat_z = low_all(lambda q: (q - c).length < 0.25); fr = min('lr', key=lambda q: PB['hand_' + q].head.y)
+    level('lowerarm_' + fr, 'hand_', fr, (1, 0, 0), mat_z, 60)
 def bake(name, poser, frames=120, breathe=1.0):
     """把姿勢做成一段會輕微呼吸的動作，最低點貼齊地面（z=0）"""
     act = bpy.data.actions.new(name); A.animation_data_create(); A.animation_data.action = act
     poser(); base_z = lowest()
+    b = cloth(); print('PEN', name, [(round(w * 100, 1), t) for w, t in (pen(q, b, True) for q in 'lr')])
     move('pelvis', (0, 0, -base_z))
     snap = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy()) for pb in PB}
     for f in (0, frames // 2, frames):
@@ -438,6 +492,15 @@ for o in bpy.data.objects:
             if not face or k.name not in KEEP: o.shape_key_remove(k)
         if len(o.data.shape_keys.key_blocks) <= 1: o.shape_key_clear()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'grandpa.blend'), compress=True)
+def hide_legs_in_pants():
+    """褲子蓋住的腿和臀部皮膚刪掉，彎腰、躺下時才不會從褲襠冒出來（擺完姿勢才做，因為貼地要用到身體）"""
+    import bmesh as _bm
+    gi = {g.index for g in BODY.vertex_groups if g.name.startswith(('thigh', 'calf', 'pelvis'))}
+    co = [v.co.z for v in pants.data.vertices]; top, bot = max(co) - 0.07, min(co) + 0.05
+    bm = _bm.new(); bm.from_mesh(BODY.data); dl = bm.verts.layers.deform.active
+    kill = [v for v in bm.verts if bot < v.co.z < top and sum(x for k, x in v[dl].items() if k in gi) > 0.6]
+    _bm.ops.delete(bm, geom=kill, context='VERTS'); bm.to_mesh(BODY.data); bm.free(); print('LEGS removed', len(kill))
+hide_legs_in_pants()
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'grandpa.glb'), export_format='GLB', export_yup=True, export_apply=False,
     export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_morph=True, export_morph_normal=False, export_try_sparse_sk=True, export_image_format='JPEG', export_jpeg_quality=85)
 info.update(height_before=round(h0 * A.scale.z, 3), height_after=round(h1 * A.scale.z, 3), actions=['Idle', 'Walk', 'Sit', 'Lie', 'Fallen', 'FallenSit'])
