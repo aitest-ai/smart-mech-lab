@@ -16,7 +16,7 @@ F leg(V a){return limb(-a.y,a.x,a.z,TL,10);}
 F skull(V p){return ell(p,v(0,.026f,-.018f),v(.0815f,.0900f,.0980f));}
 F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=skull(a);
   d=smin(d,ell(a,v(0,-.034f,.012f),v(.0640f,.0760f,.0735f)),.045f);d=smin(d,ell(a,v(.0260f,-.0780f,.0300f),v(.0220f,.0210f,.0300f)),.036f);d=smin(d,ell(a,v(0,-.1000f,.0580f),v(.0165f,.0150f,.0175f)),.030f);
-  d=smin(d,ell(a,v(.0460f,-.0180f,.0500f),v(.0235f,.0200f,.0235f)),.034f);d=smin(d,ell(a,v(0,-.0620f,0.0635f),v(.0265f,.0195f,.0155f)),.036f);
+  d=smin(d,ell(a,v(.0350f,-.0280f,.0450f),v(.0225f,.0270f,.0230f)),.034f);d=smin(d,ell(a,v(0,-.0620f,0.0635f),v(.0265f,.0195f,.0155f)),.036f);
   d=smax(d,-ell(a,v(.0315f,.0040f,.0970f),v(.0230f,.0165f,.0150f)),.020f);d=smin(d,cone(a,v(.0135f,.0275f,.0790f),v(.0470f,.0275f,.0645f),.0046f,.0040f),.020f);
   d=smin(d,cone(a,v(0,.0150f,.0800f),v(0,-.0230f,.0965f),.0055f,.0066f),.013f);d=smin(d,ell(a,v(0,-.0272f,.0990f),v(.0088f,.0080f,.0092f)),.009f);d=smin(d,ell(a,v(.0092f,-.0302f,.0905f),v(.0058f,.0058f,.0078f)),.007f);d=smax(d,-ell(a,v(.0050f,-.0362f,.0945f),v(.0031f,.0021f,.0037f)),.004f);
   d+=.0011f*expf(-powf(cone(a,v(.0180f,-.0330f,.0870f),v(.0290f,-.0560f,.0750f),0,0)/.0040f,2));MOUTHFORM(-.0620f,0.0226f,0.0026f)return d;}
