@@ -14,8 +14,8 @@ export const RULES = {
 };
 export const OUTCOME = { right: '幫對了', ask: '問人確認', askOver: '問太多次', fuss: '白忙一場', miss: '漏掉', harm: '闖禍' };
 // 所有題目共用的動作；每一題只開放其中幾個
-export const ACT_NAME = { remind: '提醒吃藥並遞上', call: '呼叫家人', ask: '請阿嬤確認', open: '開門', refuse: '不開門並通知家人', patrol: '繼續巡邏', idle: '沒有動作' };
-const ACTION_OPS = { mech_remind: 'remind', mech_call: 'call', mech_ask: 'ask', mech_open: 'open', mech_refuse: 'refuse', mech_patrol: 'patrol' };
+export const ACT_NAME = { remind: '提醒吃藥並遞上', call: '呼叫家人', ask: '請阿嬤確認', open: '開門', refuse: '不開門並通知家人', feed: '倒飼料', tidy: '收進玩具箱', patrol: '繼續巡邏', idle: '沒有動作' };
+const ACTION_OPS = { mech_remind: 'remind', mech_call: 'call', mech_ask: 'ask', mech_open: 'open', mech_refuse: 'refuse', mech_feed: 'feed', mech_tidy: 'tidy', mech_patrol: 'patrol' };
 export const ROOM_NAME = { entrance: '玄關', living: '客廳', kitchen: '廚房', bedroom: '臥室' };
 // 舊版「看到的是」選單的名稱（之前的作品還是要能用）
 const OLD_CLS = { 藥盒: 'pill', 零食罐: 'snack', 其他: 'other' };
@@ -48,6 +48,13 @@ export const TASKS = {
     classes: { ok: '平常', rest: '休息', fall: '跌倒' },
     actions: ['call', 'ask', 'patrol'],
     table: { ok: { call: 'fuss', patrol: 'right' }, rest: { call: 'fuss', patrol: 'right' }, fall: { call: 'right', patrol: 'harm' } },
+  },
+  // 題目 5：圖片是真貓的照片，相機常常被騙，要加看溫度；玩偶放在電毯上也會熱，所以也不能只看溫度
+  t5: {
+    id: 't5', name: '機甲被騙了', pass: 80, studio: 'house', perItem: 6, items: 8, temp: 1,
+    classes: { cat: '真的貓', toy: '貓玩偶', pic: '貓的圖片' },
+    actions: ['feed', 'tidy', 'ask', 'patrol'],
+    table: { cat: { feed: 'right', tidy: 'harm', patrol: 'miss' }, toy: { tidy: 'right', feed: 'fuss', patrol: 'miss' }, pic: { patrol: 'right', feed: 'fuss', tidy: 'fuss' } },
   },
 };
 /* ---------------- 照片辨識（攝影棚版，伺服器和瀏覽器共用） ---------------- */
@@ -226,7 +233,7 @@ export function blockStats(ir) {
   const has = re => Object.keys(c.ops).some(k => re.test(k));
   c.concepts = { 順序: c.total > 0, 重複: has(/^control_(repeat|forever|repeat_until)/), 如果: has(/^control_if$/), 如果否則: has(/^control_if_else/), 條件組合: has(/^operator_(and|or|not)/), 變數: has(/^data_(set|change)variable/), 清單: has(/^data_.*list/), 自訂積木: has(/^procedures_call/), 廣播: has(/^event_broadcast/) };
   c.hats = { turn: (ir.turn || []).length, start: (ir.start || []).length };
-  c.ai = { 信心: has(/^mech_conf$/), 問人: has(/^mech_ask$/), 記次數: has(/^mech_asked$/) };
+  c.ai = { 信心: has(/^mech_conf$/), 問人: has(/^mech_ask$/), 記次數: has(/^mech_asked$/), 溫度: has(/^mech_temp$/) };
   return c;
 }
 
@@ -359,6 +366,7 @@ export class Brain {
       case 'mech_sees': { const w = toStr(a('CLS')); return !!C.labelName && (C.labelName === w || (OLD_CLS[w] && OLD_CLS[w] === C.label)); }
       case 'mech_label': return C.labelName || '不知道';
       case 'mech_conf': return C.conf || 0;
+      case 'mech_temp': return C.temp || 0;
       case 'mech_hour': return C.hour || 0;
       case 'mech_room': return ROOM_NAME[C.room] || '';
       case 'mech_asked': return C.asked || 0;
@@ -416,7 +424,7 @@ export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, 
   const events = [], count = {}; let score = 0, asks = 0, last = null, err = brain.err, warn = null, steps = 0;
   order.slice(0, n).forEach((card, i) => {
     const p = see ? see(card, i) : classify(card.vec, examples, byId);
-    const d = brain.decide({ label: p.label, labelName: p.label ? task.classes[p.label] : '', conf: p.conf, hour: 7 + i, room: card.room || '', asked: asks, last, turn: i + 1 });
+    const d = brain.decide({ label: p.label, labelName: p.label ? task.classes[p.label] : '', conf: p.conf, hour: 7 + i, room: card.room || '', temp: card.temp || 0, asked: asks, last, turn: i + 1 });
     const act = task.actions.includes(d.act) ? d.act : 'patrol'; // 沒有做動作，或用了這一題沒有的動作，就當成繼續巡邏
     if (d.act && d.act !== 'idle' && !task.actions.includes(d.act)) d.warn = d.warn || `這一題用不到「${ACT_NAME[d.act]}」，機甲會繼續巡邏`;
     let out;
@@ -424,7 +432,7 @@ export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, 
     else out = task.table[card.truth][act] || 'fuss';
     score += RULES.SCORE[out]; count[out] = (count[out] || 0) + 1; last = act; steps += d.steps;
     err = err || d.err; warn = warn || d.warn;
-    events.push({ i, id: card.id, truth: card.truth, label: p.label, conf: p.conf, near: p.near.map(x => ({ id: x.id, cls: x.cls })), act, idle: d.act === 'idle', say: d.say, out, pts: RULES.SCORE[out], hour: 7 + i, room: card.room || '' });
+    events.push({ i, id: card.id, truth: card.truth, label: p.label, conf: p.conf, near: p.near.map(x => ({ id: x.id, cls: x.cls })), act, idle: d.act === 'idle', say: d.say, out, pts: RULES.SCORE[out], hour: 7 + i, room: card.room || '', ...(card.temp ? { temp: card.temp } : {}) });
   });
   return { score: Math.max(0, score), raw: score, asks, count, events, err, warn, steps, used: Object.values(examples).reduce((s, a) => s + a.length, 0) };
 }

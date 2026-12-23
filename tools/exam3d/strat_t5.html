@@ -1,0 +1,17 @@
+<!doctype html><body style="margin:0"><div id="v" style="width:500px;height:300px;position:relative"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// 題目 5：模擬不同的學生怎麼拍（給 validate_t5.mjs 用）
+import { createStage } from '/js/stage3d.js'; import { T5_ITEMS } from '/js/scenes.js'; import * as VIS from '/js/vision.js'; import { rng } from '/js/engine.js';
+const st = await createStage(document.getElementById('v')); await st.loadCats(); window.ST = st;
+async function set(n, lights, seed) {
+  const R = rng(seed), out = [];
+  for (const p in T5_ITEMS) for (let i = 0; i < n; i++) {
+    const ps = n === 1 ? { p, az: 0.3, el: 0.3, k: 2.2, light: 'day' } : { p, az: -0.95 + i * (1.9 / (n - 1)) + R() * 0.1, el: 0.12 + R() * 0.5, k: 1.7 + R() * 1.2, light: lights ? ['day', 'warm', 'dim'][i % 3] : 'day' };
+    out.push({ cls: T5_ITEMS[p].cls, key: p, vec: Array.from(await VIS.embed(st.shootThing(ps).rgba)) });
+  }
+  return out;
+}
+window.sets = async () => { const r = {}; for (const [k, n, l] of [['每樣1張', 1, 0], ['每樣3張', 3, 0], ['每樣6張', 6, 0], ['每樣6張換燈光', 6, 1]]) r[k] = [await set(n, l, 11), await set(n, l, 22)]; return r; };
+window.ready = true;
+</script>

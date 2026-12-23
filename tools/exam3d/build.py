@@ -18,7 +18,7 @@ async def main():
         return rows
 try: rows = asyncio.run(main())
 finally: srv.terminate(); shutil.rmtree(tmp, ignore_errors=True)
-if TASK in ('t2', 't3', 't4'):
+if TASK in ('t2', 't3', 't4', 't5'):
     out = os.path.join(ROOT, f'worker/data-{TASK}-3d.js')
     with open(out, 'w') as f:
         f.write('// 題目 2、3 的 3D 檢定畫面（由 tools/exam3d/build.py 產生，請勿手改）：場景和機甲相機看到的特徵\n')

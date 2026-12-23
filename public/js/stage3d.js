@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { makeShooter, aim, setOnSurface } from './capture.js';
-import { LOOKS } from './scenes.js';
+import { LOOKS, T5_ITEMS, T5_PLACE } from './scenes.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -385,6 +385,17 @@ export async function createStage(container) {
     gran.visible = g0; if (porch) porch.visible = p0; if (visitorOn) visitorOn.root.visible = v0;
     return out;
   }
+  // ---------- 題目 5：真貓、玩偶、圖片 ----------
+  let cats = null, catsLoad = null;
+  const loadCats = () => catsLoad || (catsLoad = import('./cats.js').then(m => m.createCats({ scene, load, B2T, renderer })).then(c => { cats = c; }).catch(e => { catsLoad = null; throw e; }));
+  function shootThing(ps, az) { // 機甲先把貓框出來，只看貓的部分；az 是相對於那樣東西正面的方位
+    const b = cats.bounds(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2; aim(povCam, c, az, ps.el, ps.k * r, r * 0.86);
+    const g0 = gran.visible, hb = Object.values(habit).map(o => o.visible), v0 = visitorOn && visitorOn.root.visible, p0 = porch && porch.visible, keep = [house.visible, robot.visible, scene.background], it = Object.values(items).map(i => i.node.visible);
+    gran.visible = house.visible = robot.visible = false; Object.values(habit).forEach(o => { o.visible = false; }); Object.values(items).forEach(i => { i.node.visible = false; }); if (visitorOn) visitorOn.root.visible = false; if (porch) porch.visible = false; scene.background = PERSON_BG; cats.solo(true);
+    const out = shooter(scene, povCam);
+    cats.solo(false); [house.visible, robot.visible, scene.background] = keep; gran.visible = g0; Object.values(habit).forEach((o, i) => { o.visible = hb[i]; }); Object.values(items).forEach((o, i) => { o.node.visible = it[i]; }); if (visitorOn) visitorOn.root.visible = v0; if (porch) porch.visible = p0;
+    return out;
+  }
   function aimVisitor(ps, az) {
     const b = visitorBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2; aim(povCam, c, az, ps.el, ps.k * r, r * 0.9);
   }
@@ -396,19 +407,19 @@ export async function createStage(container) {
   // ---------- 拍照模式（題目 2）：在阿嬤家裡繞著阿嬤拖曳換角度 ----------
   let orbit = null, photoShot = null;
   function photoMode(shot) {
-    if (!shot) { if (photoShot && photoShot.look) { outside(false); visitor(null); } if (orbit) { orbit.dispose(); orbit = null; } photoShot = null; robot.visible = true; setLight('day'); fitCamera(); return; }
+    if (!shot) { if (photoShot && photoShot.look) { outside(false); visitor(null); } if (photoShot && photoShot.thing) cats.place(null); if (orbit) { orbit.dispose(); orbit = null; } photoShot = null; robot.visible = true; camera.near = 0.1; setLight('day'); fitCamera(); return; }
     photoShot = shot; placeItem(null); setLight(shot.light || 'day');
-    if (shot.look) { visitor(shot.look); outside(true); } else { robot.visible = false; grandma(shot.pose, shot.at, shot.who); }
-    const b = shot.look ? visitorBox() : granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    if (shot.look) { visitor(shot.look); outside(true); } else if (shot.thing) { robot.visible = false; grandma('Sit', 'Seat_Sofa'); cats.place(shot.thing); } else { robot.visible = false; grandma(shot.pose, shot.at, shot.who); }
+    const b = shot.look ? visitorBox() : shot.thing ? cats.bounds() : granBox(), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
     if (!orbit) { orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.enablePan = false; orbit.rotateSpeed = 0.7; }
     orbit.target.copy(c); orbit.minDistance = r * 1.2; orbit.maxDistance = r * 4.2;
     orbit.minPolarAngle = 0.15; orbit.maxPolarAngle = 1.45; orbit.minAzimuthAngle = -1.25; orbit.maxAzimuthAngle = 1.25; // 只能從房間開放的那一面拍，不會穿進牆裡
-    const d = r * 2.4; camera.fov = 45; camera.position.set(c.x + d * Math.sin(0.3) * Math.cos(0.5), c.y + d * Math.sin(0.5), c.z + d * Math.cos(0.3) * Math.cos(0.5));
+    const d = r * 2.4; camera.fov = 45; camera.near = shot.thing ? 0.03 : 0.1; camera.position.set(c.x + d * Math.sin(0.3) * Math.cos(0.5), c.y + d * Math.sin(0.5), c.z + d * Math.cos(0.3) * Math.cos(0.5));
     camera.updateProjectionMatrix(); orbit.update(); photoShot.c = c; photoShot.r = r;
   }
   function photoPose() { // 目前的相機位置 → 拍攝參數（方位角、仰角、距離倍數）
     const c = photoShot.c, v = camera.position.clone().sub(c), d = v.length();
-    return { ...(photoShot.look || photoShot.p ? { p: photoShot.look || photoShot.p } : { s: photoShot.id, ...(photoShot.who ? { w: photoShot.who } : {}) }), az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / photoShot.r).toFixed(3), light: photoShot.light || 'day' };
+    return { ...(photoShot.look || photoShot.p || photoShot.thing ? { p: photoShot.look || photoShot.p || photoShot.thing.p } : { s: photoShot.id, ...(photoShot.who ? { w: photoShot.who } : {}) }), az: +Math.atan2(v.x, v.z).toFixed(4), el: +Math.asin(v.y / d).toFixed(4), k: +(d / photoShot.r).toFixed(3), light: photoShot.light || 'day' };
   }
   // 時段燈光：白天、傍晚（暖色、斜射）、昏暗
   const LIGHT = { day: ['#fff6e6', 1.3, '#fff1dc', 2.2, [-3, 9, 7]], warm: ['#ffe2bd', 0.75, '#ffbf7a', 1.6, [-8, 3.5, 5]], dim: ['#c9d3e6', 0.38, '#ffd9a8', 0.55, [-3, 9, 7]] };
@@ -443,7 +454,7 @@ export async function createStage(container) {
   function placeBubs() {
     const W = container.clientWidth, H = container.clientHeight;
     for (const who in bubs) { const d = bubs[who]; if (d.hidden) continue; d.style.visibility = povShow || orbit ? 'hidden' : 'visible';
-      if (who === 'gran') gHead.getWorldPosition(bubV), bubV.y += 0.2; else if (who === 'visitor') { if (!visitorOn) continue; bubV.copy(visitorOn.root.position); bubV.y = visitorBox().max.y + 0.1; } else parts.head.getWorldPosition(bubV), bubV.y += 0.46;
+      if (who === 'gran') gHead.getWorldPosition(bubV), bubV.y += 0.2; else if (who === 'thing') { if (!cats || !cats.now.it) continue; const tb = cats.bounds(); tb.getCenter(bubV); bubV.y = tb.max.y + 0.05; } else if (who === 'visitor') { if (!visitorOn) continue; bubV.copy(visitorOn.root.position); bubV.y = visitorBox().max.y + 0.1; } else parts.head.getWorldPosition(bubV), bubV.y += 0.46;
       bubV.project(camera); const w = d.offsetWidth / 2, x = Math.max(w + 8, Math.min(W - w - 8, (bubV.x + 1) / 2 * W)), y = Math.max(d.offsetHeight + 8, Math.min(H - 16, (1 - bubV.y) / 2 * H));
       d.style.transform = `translate(${x - w}px,${y - d.offsetHeight}px)`; }
   }
@@ -455,7 +466,7 @@ export async function createStage(container) {
     // 看不到畫面時（在編程式、或畫面被收起來）不重畫，把電腦留給積木；動作計時照常，回來就接著播
     if (!renderer.domElement.offsetParent) { setTimeout(() => requestAnimationFrame(frame), 250); clock.getDelta(); return; }
     const real = Math.min(0.4, clock.getDelta()), dt = Math.min(0.05, real); faceT += dt;
-    blinkT = faceT % 4.3 > 4.16 ? 1 : 0; showMood(true); headRestore(); mixer.update(dt); if (visitorOn && !(photoShot && photoShot.look)) visitorOn.mix.update(dt); gran.updateMatrixWorld(true); if (!orbit) headApply(); if (orbit) orbit.update(); else placeCamera(real);
+    blinkT = faceT % 4.3 > 4.16 ? 1 : 0; showMood(true); headRestore(); mixer.update(dt); if (visitorOn && !(photoShot && photoShot.look)) visitorOn.mix.update(dt); if (cats) cats.update(dt); gran.updateMatrixWorld(true); if (!orbit) headApply(); if (orbit) orbit.update(); else placeCamera(real);
     if (carry) { parts.tray.getWorldPosition(bubV); setOnSurface(carry.node, bubV.x, bubV.y + 0.012, bubV.z, R.yaw, 0); carry.node.visible = true; }
     if (faceName === 'idle') { const b = faceT % 3.7 > 3.55; if (b !== !!blink) { blink = b; drawFace(faceCanvas.getContext('2d'), 'idle', faceT, b); faceTex.needsUpdate = true; } if (!cine) parts.head.rotation.y = Math.sin(faceT * 0.7) * 0.12; }
     if (faceName === 'look' && faceT - lastFace > 0.05) { lastFace = faceT; drawFace(faceCanvas.getContext('2d'), faceName, faceT); faceTex.needsUpdate = true; }
@@ -488,12 +499,62 @@ export async function createStage(container) {
     await sleep(1000);
   }
 
+  // ---------- 題目 5 的演出：開到貓的旁邊 → 用相機和溫度計看 → 倒飼料／收進玩具箱／問阿嬤 ----------
+  const GRAN5 = { living: [-2.75, 0.95, 0.9], kitchen: [0.85, 0.75, 0.8], bedroom: [4.35, 1.0, 0.8], entrance: [-6.4, 1.05, 0.7] }; // 被請來看的時候站哪裡
+  const ev5Low = { wall_entrance: 1 };
+  const WALLCAM = { wall_entrance: [-4.05, 0.25, 1.45], wall_fridge: [2.5, 0.85, 1.85], wall_bedroom: [5.75, 0.75, 1.7], sofa: [-1.75, 0.75, 1.35], bed: [5.75, 0.05, 1.6], tb_living: [-1.85, 0.05, 1.2], tb_kitchen: [2.2, -0.15, 1.5], tb_bedroom: [5.75, 1.2, 1.35] };
+  function thingCam(place, who) { // 東西、機甲（和阿嬤）都入鏡
+    const c = cats.bounds().getCenter(new THREE.Vector3()), P = T5_PLACE[place]; let m = c.clone().lerp(R.pos, 0.45), w = Math.hypot(c.x - R.pos.x, c.z - R.pos.z) * 0.9 + 0.95;
+    if (who) { m.lerp(gran.position, 0.35); w += 1.0; }
+    if (WALLCAM[place]) { const q = WALLCAM[place]; const back = who ? 0.75 : 0; return { p: V(q[0], q[1] - back, q[2]), l: new THREE.Vector3(m.x, P.at[2] > 0.8 && ev5Low[place] ? 0.62 : c.y * 0.65 + 0.24, m.z), fov: who ? 50 : 40 }; }
+    return { p: inRoom(new THREE.Vector3(m.x + (c.x < R.pos.x ? -0.25 : 0.25), 1.15, m.z + w), P.room), l: new THREE.Vector3(m.x, 0.5, m.z), fov: 42 };
+  }
+  async function playThing(ev, fast, onSee, onAct) {
+    const P = T5_PLACE[ev.thing.place], I = T5_ITEMS[ev.thing.p], cls = I.cls;
+    restArms(); cine = null; placeItem(null); grandma('Sit', 'Seat_Sofa'); cats.place(ev.thing); setLight(ev.person.light);
+    const c0 = cats.bounds().getCenter(new THREE.Vector3()), bot = V(P.bot[0], P.bot[1], 0), node = cats.now.node;
+    await driveTo({ p: bot, face: Math.atan2(c0.x - bot.x, c0.z - bot.z) }, fast); setFace('look');
+    if (fast) { onSee && onSee(); await sleep(60); onAct && onAct(); setFace(OUT_FACE[ev.out] || 'idle'); return; }
+    cine = thingCam(ev.thing.place); await tween(500, t => { parts.head.rotation.x = 0.3 * ease(t); });
+    if (api.pov) { const b = cats.bounds(), r = b.getSize(new THREE.Vector3()).length() / 2; aim(povCam, c0, ev.person.daz, ev.person.el, ev.person.k * r, r * 0.86); const e = renderer.domElement; povCam.aspect = (e.clientWidth || 2) / (e.clientHeight || 1); povCam.updateProjectionMatrix(); povShow = true; onSee && onSee(); await sleep(1700); povShow = false; povCam.aspect = 1; povCam.updateProjectionMatrix(); }
+    else { onSee && onSee(); await sleep(1500); }
+    parts.head.rotation.x = 0; const floor = c0.y < 0.35 && ev.thing.place.startsWith('fl_');
+    if (ev.act === 'feed') { // 碗放在貓的前面；真貓會低頭吃
+      const eatYaw = floor ? node.rotation.y : -Math.PI / 2, eatAt = node.position.clone(), to = cls === 'cat' || floor ? eatAt.clone().add(new THREE.Vector3(Math.sin(eatYaw), 0, Math.cos(eatYaw)).multiplyScalar(cls === 'cat' ? 0.232 : 0.3)) : V(...P.bowl);
+      if (floor) to.y = P.at[2] + 0.001;
+      parts.tray.visible = true; cats.bowl.visible = true; const at = new THREE.Vector3(), up = () => { parts.tray.getWorldPosition(at); cats.bowl.position.copy(at); cats.bowl.position.y += 0.012; };
+      await Promise.all([pose(parts.armR, -1.25, 450), pose(parts.foreR, -0.35, 450), tween(450, t => { parts.armR.rotation.y = 0.35 * ease(t); up(); })]);
+      const a = cats.bowl.position.clone(); await tween(650, t => { cats.bowl.position.lerpVectors(a, to, ease(t)); cats.bowl.position.y += Math.sin(Math.PI * t) * 0.06; }); parts.tray.visible = false;
+      if (cls === 'cat') { cats.cat.set('eat'); node.rotation.y = eatYaw; }
+      await Promise.all([pose(parts.armR, 0, 350), pose(parts.foreR, 0, 350), tween(350, t => { parts.armR.rotation.y = 0.35 * (1 - t); })]);
+    } else if (ev.act === 'tidy') { // 玩具箱放在機甲旁邊
+      const s = ev.thing.place.startsWith('wall') || ev.thing.place === 'sofa' ? -1 : 1, bx = cats.bin; bx.position.set(0, 0, 0); const d = new THREE.Vector3(c0.x - R.pos.x, 0, c0.z - R.pos.z).normalize(); bx.position.copy(R.pos).addScaledVector(new THREE.Vector3(d.z * 0.9 * s, 0, 0.62), 1); bx.position.x = Math.max(roomX[P.room] - 1.45, Math.min(roomX[P.room] + 1.45, bx.position.x)); bx.position.y = 0.013; bx.rotation.y = 0; bx.visible = true;
+      await Promise.all([pose(parts.armR, -1.1, 400), pose(parts.armL, -1.1, 400)]);
+      if (cls === 'cat') { cats.cat.set('mad'); const y = node.position.y; await tween(420, t => { node.position.y = y + Math.sin(Math.PI * t) * 0.16; }); node.position.y = y; }
+      else if (cls === 'toy') { const a = node.position.clone(), b = bx.position.clone(); b.y += 0.12; await tween(900, t => { const e = ease(t); node.position.lerpVectors(a, b, e); node.position.y += Math.sin(Math.PI * e) * 0.45; node.scale.setScalar(1 - 0.12 * e); }); }
+      else { const z = node.rotation.z; await tween(700, t => { node.rotation.z = z + Math.sin(t * Math.PI * 5) * 0.05 * (1 - t); }); node.rotation.z = z; }
+      await Promise.all([pose(parts.armR, 0, 300), pose(parts.armL, 0, 300)]);
+    } else if (ev.act === 'ask') {
+      const g = P.gran || GRAN5[P.room]; A.Cat_Gran = { p: V(g[0], g[1], 0), face: Math.atan2(c0.x - g[0], c0.z + g[1]) }; if (A.Cat_Gran.p.distanceTo(new THREE.Vector3(c0.x, 0, c0.z)) < 0.55) A.Cat_Gran.p.x += c0.x > g[0] ? -0.35 : 0.35; grandma('Idle', 'Cat_Gran');
+      camInit = false; cine = thingCam(ev.thing.place, 1); setFace('ask'); await turnTo(yawTo(headPos())); await Promise.all([tilt(parts.head, 0.22), pose(parts.armL, -0.9), pose(parts.foreL, -0.9)]); await sleep(300);
+    } else await sleep(350);
+    onAct && onAct(); setFace(OUT_FACE[ev.out] || 'idle'); if (ev.act === 'ask') mood('smile');
+    await sleep(ev.act === 'feed' ? 900 : 400); if (ev.act !== 'ask') await turnTo(0.2, 260);
+    if (ev.out === 'right') await tween(520, t => { parts.armL.rotation.x = -2.2 * Math.sin(t * Math.PI); }); else if (ev.out === 'harm' || ev.out === 'miss') { await tween(500, t => { parts.head.rotation.y = Math.sin(t * Math.PI * 4) * 0.25; }); parts.head.rotation.y = 0; }
+    await sleep(1100);
+  }
+
   const api = {
     doorTask: false, loadGrandpa, mood, setElder, loadPeople, visitor, setDoor,
     /** 題目 3：這一題才看得到門外的走廊 */
     setDoorTask(on) { api.doorTask = on; if (porch) porch.visible = on; if (!on) { visitor(null); setDoor(0); } beauty(true); },
     /** 門鈴鏡頭看到的人（練習場、檢定） */
     lookVisitor(ev) { visitor(ev.visitor.look); setLight(ev.person.light); aimVisitor(ev.person, ev.person.daz); return shootPersonOnly(true); },
+    loadCats, get cats() { return cats; },
+    /** 題目 5：機甲看到的貓（練習場、檢定） */
+    lookThing(ev) { placeItem(null); cats.place(ev.thing); setLight(ev.person.light); return shootThing(ev.person, ev.person.daz); },
+    /** 用拍攝參數重拍（ps.p 是哪一樣東西） */
+    shootThing(ps) { const keep = photoShot && photoShot.thing, l0 = lightNow; cats.place({ p: ps.p, place: T5_ITEMS[ps.p].home, yaw: 0 }); setLight(ps.light || 'day'); const out = shootThing(ps, ps.az); cats.place(keep || null); setLight(l0); return { ...out, pose: ps }; },
     keepView() { if (photoShot && photoShot.look) outside(true); },
     /** 用拍攝參數重拍（ps.p 是打扮） */
     shootLook(ps) {
@@ -533,10 +594,11 @@ export async function createStage(container) {
       return { ...out, pose: ps };
     },
     reset() { R.pos.copy(A.Robot_Home.p); R.yaw = 0.35; // 待命時面向鏡頭
-      restArms(); cine = null; say('robot'); say('gran'); say('visitor'); visitor(null); setDoor(0); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
+      restArms(); cine = null; say('robot'); say('gran'); say('visitor'); say('thing'); if (cats) cats.place(null); visitor(null); setDoor(0); applyRobot(); setFace('idle'); grandma('Sit', 'Seat_Sofa'); cam.tx = cam.x = roomX.living; },
     /** 播一個狀況：開到那間房間，看、做動作、顯示結果。onSee/onAct 讓網頁更新文字 */
     async playEvent(ev, { fast = false, onSee, onAct } = {}) {
       if (ev.visitor) return playDoor(ev, fast, onSee, onAct);
+      if (ev.thing) return playThing(ev, fast, onSee, onAct);
       const room = roomOfSpot(ev.spot);
       restArms(); cine = null;
       if (ev.grandma) grandma(ev.grandma.pose, ev.grandma.at, ev.grandma.who);
@@ -556,7 +618,7 @@ export async function createStage(container) {
       await doAct(ev, fast, room); onAct && onAct();
       await showOutcome(ev, fast, room); if (!fast) await sleep(800);
     },
-    async home(fast) { restArms(); cine = null; say('robot'); say('gran'); say('visitor'); setFace('idle'); visitor(null); setDoor(0); await driveTo('Robot_Home', fast); if (fast) { R.yaw = 0.35; applyRobot(); } else await turnTo(0.35); },
+    async home(fast) { restArms(); cine = null; say('robot'); say('gran'); say('visitor'); say('thing'); if (cats) cats.place(null); setFace('idle'); visitor(null); setDoor(0); await driveTo('Robot_Home', fast); if (fast) { R.yaw = 0.35; applyRobot(); } else await turnTo(0.35); },
     stop() { running = false; },
     start() { if (!running) { running = true; clock.getDelta(); frame(); } },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); },

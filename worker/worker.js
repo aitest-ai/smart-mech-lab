@@ -7,6 +7,7 @@ import { EXAM3D } from './data-t1-3d.js';
 import { EXAM_T2 } from './data-t2-3d.js';
 import { EXAM_T3 } from './data-t3-3d.js';
 import { EXAM_T4 } from './data-t4-3d.js';
+import { EXAM_T5 } from './data-t5-3d.js';
 const DATA = { t1: T1 };
 const now = () => Date.now();
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -129,10 +130,10 @@ async function api(req, env, url, p) {
     if (new Set(photos.map(p => p.cls)).size < 2) return fail('至少要拍兩類東西給機甲看');
     // 題目 1：每個時段從那間房間的檢定畫面裡抽一個；題目 2、3：從全部的畫面裡抽（不重複）
     const seed = 1 + Math.floor(Math.random() * 999999), R = rng(seed), used = new Set(), pool = [];
-    const ALL = { t2: EXAM_T2, t3: EXAM_T3, t4: EXAM_T4 }[task.id];
+    const ALL = { t2: EXAM_T2, t3: EXAM_T3, t4: EXAM_T4, t5: EXAM_T5 }[task.id];
     if (ALL) while (pool.length < RULES.EVENTS) {
       const k = Math.floor(R() * ALL.length); if (used.has(k)) continue; used.add(k);
-      const x = ALL[k]; pool.push({ id: 'g' + k, truth: x.truth, vec: x.vec, room: x.room, scene: x.scene });
+      const x = ALL[k]; pool.push({ id: 'g' + k, truth: x.truth, vec: x.vec, room: x.room, scene: x.scene, temp: x.scene.temp });
     }
     else for (let i = 0; i < RULES.EVENTS; i++) {
       const room = roomOf(task.id, 7 + i), list = EXAM3D[room] || []; let k, tries = 0;
@@ -149,7 +150,7 @@ async function api(req, env, url, p) {
       db.prepare('INSERT INTO telemetry (user_id, day, uploads) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET uploads=uploads+1').bind(me.id, day()),
     ]);
     // 回傳每個狀況機甲看到什麼、做了什麼、結果如何，以及東西擺在哪裡（播放用）；不回傳特徵
-    return json({ score: r.score, pass: r.score >= passOf(task), count: c, err: r.err, warn: r.warn, events: r.events.map((e, i) => ({ label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say, room: e.room, item: pool[i].item, scene: pool[i].scene })), now: now() });
+    return json({ score: r.score, pass: r.score >= passOf(task), count: c, err: r.err, warn: r.warn, events: r.events.map((e, i) => ({ label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say, room: e.room, temp: e.temp, item: pool[i].item, scene: pool[i].scene })), now: now() });
   }
 
   /* ---------- 老師 ---------- */

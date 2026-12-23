@@ -92,3 +92,31 @@ export function makeT2(R) {
   return { cls: g[0], room: g[3], spot: 'Spot_' + g[3], grandma: { pose: g[1], at: g[2] },
     person: { el: f(0.1 + R() * 0.9), k: f(1.6 + R() * 2.2), daz: f((R() * 2 - 1) * 0.7), light: l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim' } };
 }
+
+// ---------------- 題目 5：機甲被騙了 ----------------
+// 真貓、玩偶、圖片，相機看起來都是貓。圖片是用真貓拍的照片，只靠外表很難分；玩偶有時放在電毯上會變熱，只靠溫度也會錯
+const F5 = (cls, name, o) => ({ cls, name, ...o });
+export const T5_ITEMS = {
+  cat_sit: F5('cat', '坐著的橘子', { pose: 'sit', home: 'fl_living' }), cat_stand: F5('cat', '站著的橘子', { pose: 'stand', home: 'fl_kitchen' }), cat_sleep: F5('cat', '睡著的橘子', { pose: 'sleep', home: 'sofa' }),
+  toy_sit: F5('toy', '坐著的玩偶', { pose: 'plush', home: 'sofa' }), toy_lie: F5('toy', '趴著的玩偶', { pose: 'plushl', home: 'fl_bedroom' }),
+  pic_poster: F5('pic', '海報', { pic: 'poster', im: 'sit1', home: 'wall_entrance' }), pic_stand: F5('pic', '紙板立牌', { pic: 'stand', im: 'stand1', home: 'fl_living' }), pic_tab: F5('pic', '平板上的照片', { pic: 'tab', im: 'sleep1', home: 'tb_kitchen' }),
+};
+// 可以放的地方（公尺，Blender 座標 x, y, 高度）；bot：機甲停在哪裡看；bowl：倒飼料時碗放哪裡；gran：阿嬤過來看時站哪裡
+export const T5_PLACE = {
+  fl_living: { room: 'living', at: [-2.25, 1.0, 0.012], bot: [-1.3, 0.75] }, fl_kitchen: { room: 'kitchen', at: [1.55, 0.85, 0], bot: [2.45, 0.7] }, fl_bedroom: { room: 'bedroom', at: [5.0, 1.05, 0.012], bot: [5.95, 0.8] }, fl_entrance: { room: 'entrance', at: [-5.75, 1.75, 0], bot: [-4.8, 1.45] },
+  sofa: { room: 'living', at: [-1.38, 2.96, 0.392], bot: [-0.9, 2.25], bowl: [-1.78, 2.9, 0.396] }, bed: { room: 'bedroom', at: [5.75, 2.15, 0.572], bot: [6.57, 2.0], bowl: [5.4, 2.05, 0.572] },
+  wall_entrance: { room: 'entrance', at: [-4.42, 3.6, 1.05], bot: [-5.0, 2.55], bowl: [-4.42, 2.95, 0] }, wall_fridge: { room: 'kitchen', at: [3.15, 2.875, 0.82], bot: [3.3, 1.85], bowl: [2.98, 2.5, 0] }, wall_bedroom: { room: 'bedroom', at: [6.58, 3.6, 1.35], bot: [6.57, 2.5], bowl: [6.45, 3.16, 0.55] },
+  tb_living: { room: 'living', at: [-1.78, 1.6, 0.45], bot: [-0.92, 1.35], bowl: [-1.5, 1.5, 0.45] }, tb_kitchen: { room: 'kitchen', at: [1.75, 1.4, 0.76], bot: [1.15, 0.72], bowl: [2.05, 1.32, 0.76], gran: [2.8, 0.75] }, tb_bedroom: { room: 'bedroom', at: [6.42, 3.16, 0.55], bot: [6.57, 2.45], bowl: [6.65, 3.14, 0.55] },
+};
+const T5_AT = { sit: ['fl_living', 'fl_kitchen', 'fl_bedroom', 'fl_entrance', 'sofa', 'bed'], stand: ['fl_living', 'fl_kitchen', 'fl_bedroom', 'fl_entrance'], sleep: ['sofa', 'bed', 'fl_living', 'fl_bedroom'], plush: ['sofa', 'bed', 'fl_living', 'fl_bedroom', 'fl_kitchen'], plushl: ['sofa', 'bed', 'fl_living', 'fl_bedroom', 'fl_entrance'], poster: ['wall_entrance', 'wall_fridge', 'wall_bedroom'], tab: ['tb_living', 'tb_kitchen', 'tb_bedroom'] };
+T5_AT.stand2 = T5_AT.stand;
+export const T5_PHOTOS = ['sit1', 'sit2', 'sit3', 'stand1', 'stand2', 'stand3', 'sleep1', 'sleep2', 'sleep3']; // 任務裡海報、立牌、平板上可能是任何一張橘子的照片，學生只拍得到其中三張
+// 一個狀況：真貓四成、玩偶三成（一半放在電毯上，熱熱的）、圖片三成
+export function makeT5(R, only) {
+  const f = x => +x.toFixed(3), pick = a => a[Math.floor(R() * a.length)], c = R(), h = R(), l = R(), cls = c < 0.4 ? 'cat' : c < 0.7 ? 'toy' : 'pic';
+  const p = only || pick(Object.keys(T5_ITEMS).filter(k => T5_ITEMS[k].cls === cls)), I = T5_ITEMS[p], place = pick(I.pic === 'stand' ? T5_AT.stand2 : T5_AT[I.pic || I.pose]), hot = I.cls === 'toy' && h < 0.5 ? 1 : 0, u = R(), im = pick(T5_PHOTOS);
+  const temp = I.cls === 'cat' ? 37.4 + u * 1.8 : hot ? 37 + u * 4 : p === 'pic_tab' ? 28 + u * 4 : 22 + u * 4;
+  const free = I.pic && I.pic !== 'stand' ? 0 : I.pic ? 0.35 : 0.8;
+  return { cls: I.cls, key: p, room: T5_PLACE[place].room, spot: 'Spot_' + T5_PLACE[place].room, temp: +temp.toFixed(1), thing: { p, place, yaw: f((R() * 2 - 1) * free), ...(hot ? { hot } : {}), ...(I.pic ? { im } : {}) },
+    person: { el: f(0.08 + R() * 0.75), k: f(1.7 + R() * 1.9), daz: f((R() * 2 - 1) * 0.75), light: l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim' } };
+}
