@@ -22,3 +22,6 @@ def even(k,v,f,Lm=.0075,rounds=5):
         for _ in range(3):v=v-N*np.clip(at(k,v),-.003,.003)[:,None]*w[:,None]
         f=_flip(v,f)
     return v,f
+def earw(v,b,S,R=.034,R2=.080):
+    """耳朵放大（b>1）再減面，減完縮回（b<1）：耳朵才分得到夠多三角形。只動耳朵周圍 R2 以內，臉的中線不受影響"""
+    v=np.asarray(v,float);q=np.c_[np.abs(v[:,0]),v[:,1:]]-S;r=np.maximum(np.linalg.norm(q,axis=1),1e-9);B=b if b>1 else 1/b;X=[0,R,R2,9];Y=[0,R*B,R2,9];n=np.interp(r,X,Y) if b>1 else np.interp(r,Y,X);q=S+q*(n/r)[:,None];q[:,0]*=np.where(v[:,0]<0,-1,1);return q

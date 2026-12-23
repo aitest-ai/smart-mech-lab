@@ -80,7 +80,11 @@ exec(open('even.py').read())
 for k,(mt,col,h,tri,(lo,hi)) in P.items():
     lo,hi=np.array(lo,float),np.array(hi,float);hh=.010;n=np.ceil((hi-lo)/hh).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,lo.astype(np.float32),hh,*map(int,n),o);q=np.argwhere(o<hh*1.4);a=lo+(q.min(0)-1)*hh;b=lo+(q.max(0)+1)*hh
     n=np.ceil((b-a)/h).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,a.astype(np.float32),h,*map(int,n),o);v,f,_,_=marching_cubes(o,0);v=v*h+a;f=f[:,::-1];pair=k in(2,6,7,8);tri=int(tri*.62);t=tri//2 if pair else tri
+    EC_=np.array(HO+[.085,-.004,-.012])
+    f0_=f
+    if k==0 and t<len(f):v=earw(v,1.8,EC_)
     if t<len(f): v,f=fs.simplify(v.astype(np.float32),f.astype(np.int32),target_reduction=1-t/len(f),agg=3)
+    if k==0 and t<len(f0_):v=earw(v,1/1.8,EC_)
     v=v.astype(float)
     if k in(0,2):v,f=even(k,v,f,.0090 if k==0 else .0180)
     if pair: f=np.r_[f,f[:,::-1]+len(v)];v=np.r_[v,v*[-1,1,1]]

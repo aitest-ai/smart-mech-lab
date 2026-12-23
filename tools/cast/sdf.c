@@ -124,3 +124,10 @@ for(int i=0;i<n;i++){V q=v(p[i*3],p[i*3+1],p[i*3+2]);if(part>=0)out[i]=one(c,par
 
 // 臉頰的平面：從顴骨、下顎角、下巴側邊三點拉一個面，把鼓出來的部分削掉（法向量 NX,NY,NZ、距離 O、轉折圓潤度 R）
 #define CHEEKPLANE(NX,NY,NZ,O,R) d=smax(d,(NX)*a.x+(NY)*a.y+(NZ)*a.z-(O),R);
+
+// 平滑的管子：順著幾個點拉曲線（Catmull-Rom），不會有折角。耳輪、對耳輪用
+static float spipe(V p,const V*Q,int n,float r0,float r1){float g=1;V A=Q[0];float ra=r0;int M=(n-1)*5;for(int s=1;s<=M;s++){float u=s/5.f;int i=(int)u;if(i>n-2)i=n-2;float f=u-i;V a=Q[i?i-1:0],b=Q[i],c=Q[i+1],d=Q[i<n-2?i+2:n-1],B;
+  #define CR(k) B.k=.5f*(2*b.k+(c.k-a.k)*f+(2*a.k-5*b.k+4*c.k-d.k)*f*f+(3*b.k-a.k-3*c.k+d.k)*f*f*f);
+  CR(x)CR(y)CR(z) float rb=r0+(r1-r0)*s/M;g=mn(g,cone(p,A,B,ra,rb));A=B;ra=rb;}return g;}
+// 耳朵底板：像淺碗一樣往外翹，邊緣接到耳輪，後面才不會有縫。b＝邊緣往外翹多少
+F ebowl(V e,V c,V r,float b){V q=sub(e,c);float dn=ss(-.05f,-.75f,q.y/r.y);if(q.y<0)r.y*=.94f;r.z*=1-.10f*dn;float u=(q.y*q.y)/(r.y*r.y)+(q.z*q.z)/(r.z*r.z);q.x-=b*(1-dn)*mn(u,1.3f);return ell(q,v(0,0,0),r)*.85f;}

@@ -13,8 +13,8 @@ static float handx(V p,V w,V d,const Hand*H){V n=v(d.y,-d.x,0),q=sub(p,w),l=v(do
     float f=smin(cone(l,A,B,R*1.04f,R*.93f),cone(l,B,C,R*.96f,R*.85f),.002f);f=smin(f,cone(l,C,D,R*.87f,R*.71f),.002f);f=smin(f,sph(l,v(B.x,B.y-.001f*H->kn,B.z),R*(.97f+.05f*H->kn)),.003f);r=smin(r,f,.0055f);r=smin(r,sph(l,v(H->k0[i],-.0060f,z),R*.80f*H->kn),.007f);}
   float t=cone(l,H->th[0],H->th[1],H->tr[0],H->tr[1]);for(int i=1;i<3;i++)t=smin(t,cone(l,H->th[i],H->th[i+1],H->tr[i],H->tr[i+1]),.003f);return smin(r,t,.0085f);}
 typedef struct{V c;float yaw,sk;V pr,lc,lr,cc,cr;V H[9];float hr;V G[4];float gr;V tc,tr;}Ear; // 位置、張開角度、底板、耳垂、耳窩、耳輪路線、對耳輪路線、耳珠
-static float earx(float d,V a,const Ear*E){V e=sub(a,E->c);if(len(e)>.065f)return d;e=rotY(e,E->yaw);e.y-=E->sk*e.z;float r=ell(e,v(.0015f,.002f,-.002f),E->pr);r=smin(r,ell(e,E->lc,E->lr),.008f);r=smax(r,-ell(e,E->cc,E->cr),.004f);r=smax(r,-ell(e,v(.008f,E->pr.y*.56f,-.001f),v(.005f,E->pr.y*.31f,E->pr.z*.48f)),.004f);
-  r=smin(r,path(e,E->H,9,E->hr,E->hr*.92f),.0035f);r=smin(r,path(e,E->G,4,E->gr,E->gr),.004f);r=smin(r,ell(e,E->tc,E->tr),.004f);return smin(d,r,.0055f);}
+static float earx(float d,V a,const Ear*E){V e=sub(a,E->c);if(len(e)>.065f)return d;e=rotY(e,E->yaw);e.y-=E->sk*e.z;float r=ebowl(e,v(.0015f,.002f,-.002f),v(E->pr.x,E->pr.y*1.05f,E->pr.z*1.06f),.0048f);r=smin(r,ell(e,E->lc,E->lr),.008f);r=smax(r,-ell(e,E->cc,E->cr),.004f);r=smax(r,-ell(e,v(.008f,E->pr.y*.56f,-.001f),v(.005f,E->pr.y*.31f,E->pr.z*.48f)),.004f);
+  r=smin(r,spipe(e,E->H,9,E->hr,E->hr*.92f),.0035f);r=smin(r,spipe(e,E->G,4,E->gr,E->gr),.004f);r=smin(r,ell(e,E->tc,E->tr),.004f);return smin(d,r,.0055f);}
 F rbox(V p,V c,V h,float r){V q=v(fabsf(p.x-c.x)-h.x+r,fabsf(p.y-c.y)-h.y+r,fabsf(p.z-c.z)-h.z+r);return len(v(mx(q.x,0),mx(q.y,0),mx(q.z,0)))+mn(mx(q.x,mx(q.y,q.z)),0)-r;}
 // 髮束：由各人的 .py 決定走向
 #define SEG 14

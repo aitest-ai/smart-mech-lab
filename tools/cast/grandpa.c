@@ -16,7 +16,7 @@ F gTorso(V a){float d=ell(a,v(0,1.090f,-.014f),v(.160f,.130f,.108f));d=smin(d,el
   d=smin(d,ell(a,v(0,.950f,.032f),v(.146f,.125f,.126f)),.075f);d=smin(d,ell(a,v(0,.825f,-.006f),v(.146f,.105f,.116f)),.06f);
   d=smin(d,ell(a,v(.055f,1.135f,-.060f),v(.075f,.075f,.045f)),.05f);d=smin(d,cone(a,v(.02f,1.195f,-.018f),v(.148f,1.158f,-.014f),.048f,.052f),.05f);return d;}
 #define GR(D,W,...) {V Q[]={__VA_ARGS__};float g=1;for(int i=0;i+1<(int)(sizeof(Q)/sizeof(V));i++)g=mn(g,cone(a,Q[i],Q[i+1],0,0));d+=D*expf(-(g/W)*(g/W));}
-F gHead(V p0){V p=v(p0.x,p0.y-HY,p0.z-.004f),a=v(fabsf(p.x),p.y,p.z);
+static float gHeadE(V p0,int ear){V p=v(p0.x,p0.y-HY,p0.z-.004f),a=v(fabsf(p.x),p.y,p.z);
   float d=ell(a,v(0,.024f,-.018f),v(.0890f,.0930f,.1040f));                                  // 頭顱
   d=smin(d,ell(a,v(0,-.032f,.012f),v(.0720f,.0740f,.0760f)),.045f);                          // 臉
   d=smin(d,ell(a,v(.0440f,-.070f,.014f),v(.0260f,.0280f,.0400f)),.036f);                     // 方下顎
@@ -39,15 +39,16 @@ F gHead(V p0){V p=v(p0.x,p0.y-HY,p0.z-.004f),a=v(fabsf(p.x),p.y,p.z);
     GR(.0009f,.0016f,v(.0560f,.0110f,.0650f),v(.0680f,.0170f,.0480f)) GR(.0009f,.0016f,v(.0560f,.0070f,.0650f),v(.0700f,.0060f,.0460f)) GR(.0009f,.0016f,v(.0550f,.0030f,.0650f),v(.0680f,-.0050f,.0480f))
     GR(.0010f,.0016f,v(.0062f,.0260f,.0900f),v(.0070f,.0380f,.0860f))                                                        // 眉間
     float fw=ss(.050f,.026f,a.x);for(int i=0;i<3;i++){float yy=.0480f+i*.0090f-.0035f*cosf(p.x*70+i),q=(p.y-yy)/.0019f;d+=.0010f*fw*expf(-q*q);}}
-  V e=sub(a,v(.0850f,-.0040f,-.0120f));if(len(e)<.065f){e=rotY(e,-.50f);e.y-=.12f*e.z;        // 耳朵：比較大、耳垂長
-    float er=ell(e,v(.0015f,.002f,-.002f),v(.0050f,.0290f,.0175f));er=smin(er,ell(e,v(.0030f,-.0265f,.0040f),v(.0052f,.0125f,.0092f)),.008f);
+  V e=sub(a,v(.0850f,-.0040f,-.0120f));if(ear&&len(e)<.065f){e=rotY(e,-.50f);e.y-=.12f*e.z;        // 耳朵：比較大、耳垂長
+    float er=ebowl(e,v(.0015f,.002f,-.002f),v(.0050f,.0310f,.0188f),.0058f);er=smin(er,ell(e,v(.0030f,-.0265f,.0040f),v(.0052f,.0125f,.0092f)),.008f);
     er=smax(er,-ell(e,v(.0085f,-.0040f,.0035f),v(.0085f,.0125f,.0090f)),.004f);er=smax(er,-ell(e,v(.0080f,.0165f,-.0010f),v(.0050f,.0090f,.0085f)),.004f);
     V H[]={v(.0035f,.0085f,.0100f),v(.0052f,.0120f,.0150f),v(.0068f,.0250f,.0110f),v(.0076f,.0310f,.0010f),v(.0084f,.0265f,-.0115f),v(.0088f,.0120f,-.0185f),v(.0080f,-.0050f,-.0180f),v(.0062f,-.0190f,-.0100f),v(.0046f,-.0280f,-.0020f)};
-    float hx=1;for(int i=0;i<8;i++)hx=smin(hx,cone(e,H[i],H[i+1],.0033f,.0033f),.0015f);er=smin(er,hx,.0035f);
-    V G[]={v(.0058f,.0165f,-.0040f),v(.0072f,.0060f,-.0098f),v(.0068f,-.0075f,-.0092f),v(.0056f,-.0155f,-.0015f)};float ah=1;for(int i=0;i<3;i++)ah=smin(ah,cone(e,G[i],G[i+1],.0027f,.0027f),.002f);er=smin(er,ah,.004f);
+    er=smin(er,spipe(e,H,9,.0033f,.0033f),.0035f);
+    V G[]={v(.0058f,.0165f,-.0040f),v(.0072f,.0060f,-.0098f),v(.0068f,-.0075f,-.0092f),v(.0056f,-.0155f,-.0015f)};er=smin(er,spipe(e,G,4,.0027f,.0027f),.004f);
     er=smin(er,ell(e,v(.0052f,-.0055f,.0125f),v(.0038f,.0058f,.0036f)),.004f);d=smin(d,er,.0055f);}
   V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.150f,-.028f),v(0,1.330f,-.020f),.0515f,.0455f),NECKK(.012f));
   d=smin(d,cone(n,v(.013f,1.178f,.016f),v(.043f,1.325f,-.018f),.0095f,.0120f),.013f+.55f*(NECKK(0.f)));d=smin(d,ell(n,v(0,1.258f,.0210f),v(.0080f,.0130f,.0100f)),.020f);return d;}   // 頸肌、喉結
+F gHead(V p){return gHeadE(p,1);}
 F gHand(V p,V w,V d){V n=v(d.y,-d.x,0);V q=sub(p,w);V l=v(dot(q,d),dot(q,n),q.z);if(l.x>.21f||l.x<-.08f)return mx(.02f,len(q)-.215f);
   float r=ell(l,v(.048f,-.0005f,-.0005f),v(.052f,.0140f,.0390f));r=smin(r,ell(l,v(.070f,-.0010f,0),v(.028f,.0115f,.0375f)),.012f);                    // 方厚的手掌
   r=smin(r,cone(l,v(.014f,.006f,.014f),v(.046f,.0080f,.0260f),.0140f,.0120f),.012f);r=smin(r,cone(l,v(.014f,.004f,-.014f),v(.058f,.004f,-.0265f),.0130f,.0100f),.012f);
@@ -73,7 +74,7 @@ F gpa(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(gS,mul(gD,UA)),wr=add(gS,
     V h=v(p.x,p.y-HY,p.z-.004f);float ax=fabsf(h.x),az=atan2f(ax,h.z+.012f);float top=ss(.030f,.085f,h.y);
     float s;
     float yl=gLine(az,ax),dl=gDist(az,h.y);   // dl＝離髮際線真正的距離，直的邊也會慢慢變薄
-    float fd=ss(-.001f,.026f,dl);s=mn(ell(h,v(0,.024f,-.018f),v(.0890f,.0930f,.1040f)),gHead(p))-(-.0010f+(.0042f+.0106f*top)*fd);s=smax(s,h.y-.1290f,.020f);s=smax(s,-dl,.0030f);s=smax(s,-ell(v(ax,h.y,h.z),v(.090f,-.004f,-.012f),v(.020f,.0330f,.0215f)),.006f);
+    float fd=ss(-.001f,.026f,dl);s=mn(ell(h,v(0,.024f,-.018f),v(.0890f,.0930f,.1040f)),gHeadE(p,0))-(-.0010f+(.0042f+.0106f*top)*fd);s=smax(s,h.y-.1290f,.020f);s=smax(s,-dl,.0030f);s=smax(s,-ell(v(ax,h.y,h.z),v(.090f,-.004f,-.012f),v(.020f,.0330f,.0215f)),.006f);
     return s-.0008f*top*sinf(h.x*420+2*sinf(h.z*150))*sinf(h.z*390+1.5f*sinf(h.x*170));}
   case 2:{V r=sub(a,gS);float t=dot(r,gD),n=-(r.x+r.y)*.70710678f;float d=limb(t,n,a.z-(-.014f+(t>UA?(t-UA)/FA*.010f:0)),TA,11);d=smax(d,t-(UA+FA+.012f),.010f);
     d=smin(d,ell(a,v(el.x-.005f,el.y-.005f,el.z-.0300f),v(.0145f,.0145f,.0100f)),.012f);d=smin(d,ell(a,add(wr,v(-.0030f,.0230f,-.0180f)),v(.0075f,.0075f,.0065f)),.007f);

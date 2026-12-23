@@ -32,7 +32,7 @@ static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z
   V q=rotY(sub(a,v(.094f,0,-.012f)),.16f);
   switch(k){
   case 0:{float d=headS(p);d=smin(d,smax(torso(a),1.22f-y,.01f),.022f);return smax(d,1.230f-y,.004f);}
-  case 1:{float az=atan2f(ha.x,h.z+.012f),yl=.0800f-(.0800f+.0070f)*ss(.86f,1.16f,az)-.046f*ss(1.62f,2.25f,az),fd=ss(-.002f,.040f,h.y-yl);float s=mn(skull(ha),headB(p))-(.0014f+.0062f*fd);s=smax(s,(yl-h.y)*.8f,.0030f);s=smax(s,-ell(ha,v(.0895f,-.004f,-.016f),v(.022f,.0320f,.0190f)),.004f);if(h.z>.075f&&h.y<.055f)s=mx(s,h.z-.075f);return curls(p,s*K,.0060f);}
+  case 1:{float az=atan2f(ha.x,h.z+.012f),yl=.0800f-(.0800f+.0070f)*ss(.86f,1.16f,az)-.046f*ss(1.62f,2.25f,az),fd=ss(-.002f,.040f,h.y-yl);float s=mn(skull(ha),headB(p))-(.0014f+.0062f*fd);s=smax(s,(yl-h.y)*.8f,.0030f);s=smax(s,-ell(ha,v(.0895f,-.004f,-.016f),v(.022f,.0320f,.0190f)),.004f);if(h.z>.075f&&h.y<.055f)s=mx(s,h.z-.075f);return smax(curls(p,s*K,.0060f),-ell(ha,v(.1020f,.0010f,-.0170f),v(.0320f,.0400f,.0255f))*K,.0040f);}   // 頭髮繞過耳朵，不蓋住耳朵上緣
   case 2:{float d=limb(t,n,zc,TA,11);d=smax(d,t-(UA+FA+.012f),.010f);d=smin(d,ell(a,v(el.x-.005f,el.y-.005f,el.z-.028f),v(.0125f,.0125f,.0085f)),.014f);d=smin(d,ell(a,add(wr,v(-.0022f,.0232f,-.0168f)),v(.0060f,.0060f,.0054f)),.008f);d=smin(d,handx(a,wr,D7,&HD),.013f);return smax(d,.080f-t,.004f);}
   case 4:return shirt(p,a,ang,t,n,zc,0);
   case 14:return shirt(p,a,ang,t,n,zc,1);
