@@ -3,13 +3,14 @@
 // ev：{ room, act, out, label, conf, say, grandma: { pose, at } }
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { makeShooter, aim, setOnSurface } from './capture.js';
 import { LOOKS } from './scenes.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const M = '/models/';
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // 人物模型有壓縮
 const load = url => new Promise((ok, no) => loader.load(url, ok, undefined, no));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const lerp = (a, b, t) => a + (b - a) * t;

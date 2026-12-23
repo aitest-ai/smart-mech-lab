@@ -3,7 +3,7 @@
 PLAN.md 是最早的規劃書。之後依使用者的回饋，辨識改成「在 3D 裡拍照、在瀏覽器裡跑真的影像模型」，題目 2 也上線了。這份記錄改了什麼、為什麼。
 
 
-## 進行中：自製角色（分支 `new-characters`，尚未給學生用）
+## 自製角色（2026-12-23 全部換上正式網站）
 - 原因：寫實長者模型的姿勢一直修不順，使用者同意改成自己雕的角色。`main` 完全不動，全部認可後才一次換上。
 - 做法：`tools/cast/elder.c`（距離場雕塑）→ `elder.py`（網格、權重、臉色、眼睛、表情）→ `poser.py`（世界旋轉擺姿勢、CMU 動作捕捉、貼地與陷入檢查）→ `poses.py`（每個姿勢）→ `export.py`（花布與 GLB）。執行 `sh go.sh`，約 10 秒，不需要 Blender。CMU 的 BVH 放在 `mocap/`（未存進 repo）。
 - 驗收圖：`faces.py`（臉）、`pose4.py`（各姿勢各角度）、`house.py`（放進真的家裡，需要一個只呼叫 createStage 的暫用頁 `public/_e.html`，用完刪掉）。
@@ -29,7 +29,9 @@ PLAN.md 是最早的規劃書。之後依使用者的回饋，辨識改成「在
 - 嘴唇是 `lips.py` 做的真曲面（七個人共用公式、各自的數字），臉上配合 `sdf.c` 的 `MOUTHFORM`；不要再用「畫一條線」的嘴。
 - 長袖（Sleeves）是一整件，穿長袖時不顯示 Shirt；戴帽子時 Hair 換成 HairCap（壓扁的頭髮）；規則在 `stage3d.js` 的 `visitor()`。陌生男 man_a、陌生女 wom_b 用新姿勢 `folder`。
 - 已放進本分支的 `public/models/people/`，門口情境都演過。
-- 使用者看過之後：依序重建 t2、t3、t4 檢定資料與簡報圖 → 難度把關 → 縮小檔案 → 併回 `main`。
+- **已完成**：七個人全部換新，t2、t3、t4 檢定資料與五張簡報圖重做，難度把關通過。
+- **放進網站的步驟**：`person.py`／`go.sh`／`gpa.sh` 產生後，用 `gltf-transform meshopt 來源_raw.glb 目的.glb --level medium --quantize-position 14 --quantize-normal 10` 壓縮（每人 0.8–1.3 MB），阿嬤＝`grandma.glb`、阿公＝`grandpa.glb`、訪客在 `people/`。網站用 `MeshoptDecoder` 解壓縮。每人約 8.5–11 萬個三角形（`TQ`、`Q` 可再調低）。
+- **題目 3 改了兩個沒教過的陌生人**：man_c 穿得和長袖兒子一樣、wom_b 像提袋的女兒。新人物太好分辨，「沒把握先問阿嬤」會變成用不到，所以故意讓他們相像。信心刻度 `sim: [0.88, 0.955]`，檢定種子 `python3 tools/exam3d/build.py 120 20261304 t3`。通過機會用 `node tools/exam3d/pass_t3.mjs` 看：每種拍 8 張＋先問約 85–89%、拍 5 張約 76%、只拍 1 張約 30%。
 
 ## 學生的流程
 1. **任務說明**：每一題第一次進來會跳出故事、任務清單和說明卡（題目 1：阿嬤的藥 vs. 長得很像的維他命；題目 2：在床上休息 vs. 跌倒）。

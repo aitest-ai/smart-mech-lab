@@ -182,11 +182,11 @@ def skincol(k,v):
 exec(open('even.py').read())
 for k,(mt,col,h,tri,(lo,hi)) in P.items():
     lo,hi=np.array(lo,float),np.array(hi,float);hh=.010;n=np.ceil((hi-lo)/hh).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,lo.astype(np.float32),hh,*map(int,n),o);q=np.argwhere(o<hh*1.3);a=lo+(q.min(0)-1)*hh;b=lo+(q.max(0)+1)*hh
-    n=np.ceil((b-a)/h).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,a.astype(np.float32),h,*map(int,n),o);v,f,_,_=marching_cubes(o,0);v=v*h+a;f=f[:,::-1];t=int(tri*Q)
+    n=np.ceil((b-a)/h).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,a.astype(np.float32),h,*map(int,n),o);v,f,_,_=marching_cubes(o,0);v=v*h+a;f=f[:,::-1];t=int(tri*Q*.62)
     pair=k in(2,6,7,8); t=t//2 if pair else t
     if t<len(f): v,f=fs.simplify(v.astype(np.float32),f.astype(np.int32),target_reduction=1-t/len(f),agg=3)
     v=v.astype(float)
-    if k in(0,2):v,f=even(k,v,f,.0062 if k==0 else .0150)
+    if k in(0,2):v,f=even(k,v,f,.0090 if k==0 else .0180)
     if pair: f=np.r_[f,f[:,::-1]+len(v)];v=np.r_[v,v*[-1,1,1]]     # 左右完全對稱
     if np.einsum('ij,ij->',np.cross(v[f[:,0]],v[f[:,1]]),v[f[:,2]])<0:f=f[:,::-1]
     N=grad(k,v);A=ao(v,N,(5,6) if k==6 else None);C=np.tile(rgb(col),(len(v),1))
