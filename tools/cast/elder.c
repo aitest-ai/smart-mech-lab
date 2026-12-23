@@ -40,8 +40,8 @@ F eHead(V p0){V p=v(p0.x,p0.y-OY,p0.z-.006f);V a=v(fabsf(p.x),p.y,p.z);
    V G[]={EP(.0150f,-.0040f,.0055f),EP(.0060f,-.0092f,.0068f),EP(-.0060f,-.0090f,.0066f),EP(-.0135f,-.0020f,.0056f)};float ah=1;for(int i=0;i<3;i++)ah=smin(ah,cone(e,G[i],G[i+1],.0026f,.0026f),.002f);er=smin(er,ah,.004f);  // 對耳輪
    er=smin(er,ell(e,v(.0050f,-.0045f,.0115f),v(.0036f,.0052f,.0034f)),.004f);                                                                   // 耳珠
    d=smin(d,er,.0055f);}
-  V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.085f,-.022f),v(0,1.265f,-.016f),.049f,.0430f),.013f);
-  d=smin(d,cone(n,v(.012f,1.125f,.020f),v(.037f,1.235f,-.014f),.0095f,.0130f),.015f);return d;}
+  V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.085f,-.022f),v(0,1.265f,-.016f),.049f,.0430f),NECKK(.013f));
+  d=smin(d,cone(n,v(.012f,1.125f,.020f),v(.037f,1.235f,-.014f),.0095f,.0130f),.015f+.55f*(NECKK(0.f)));return d;}
 // 橢圓截面的肢段：表格每列 {沿骨頭的位置, 中心1, 中心2, 半徑1, 半徑2}，中間用平滑曲線接起來
 static float limb(float t,float u,float w,const float T[][5],int n){int i=0;while(i<n-2&&t>T[i+1][0])i++;float q[5];float f=cl((t-T[i][0])/(T[i+1][0]-T[i][0]),0,1);
   for(int k=1;k<5;k++){float p0=T[i?i-1:0][k],p1=T[i][k],p2=T[i+1][k],p3=T[i<n-2?i+2:n-1][k];q[k]=.5f*(2*p1+(p2-p0)*f+(2*p0-5*p1+4*p2-p3)*f*f+(3*p1-p0-3*p2+p3)*f*f*f);}
