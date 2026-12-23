@@ -20,7 +20,7 @@ F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);f
   d=smax(d,-ell(a,v(.0325f,.0040f,.0975f),v(.0235f,.0175f,.0155f)),.020f);d=smin(d,cone(a,v(.0140f,.0270f,.0790f),v(.0480f,.0265f,.0650f),.0045f,.0040f),.020f);
   d=smin(d,cone(a,v(0,.0140f,.0800f),v(0,-.0200f,.0975f),.0058f,.0070f),.014f);d=smin(d,ell(a,v(0,-.0245f,.1005f),v(.0094f,.0082f,.0094f)),.009f);d=smin(d,ell(a,v(.0095f,-.0275f,.0920f),v(.0060f,.0060f,.0080f)),.007f);d=smax(d,-ell(a,v(.0052f,-.0335f,.0960f),v(.0032f,.0022f,.0038f)),.004f);
   
-  MOUTHFORM(-.0585f,0.0236f,0.0056f)JAWCUT(-.1045f,.0600f,.40f,.0080f)return d;}
+  MOUTHFORM(-.0585f,0.0236f,0.0056f)CHEEKPLANE(0.819f,-0.438f,0.372f,0.0865f,0.012f)CHEEKPLANE(0.701f,-0.240f,0.671f,0.0942f,0.014f)JAWCUT(-.1045f,.0600f,.40f,.0058f)return d;}
 F headS(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.215f,-.024f),v(0,1.390f,-.019f),.0405f,.0370f),.010f);return smin(d,cone(n,v(.012f,1.245f,.012f),v(.035f,1.385f,-.018f),.0075f,.0100f),.012f);}
 F neckcut(V p){return smin(cone(p,v(0,1.300f,-.006f),v(0,1.42f,.010f),.0560f,.0760f),cone(v(p.x,p.y,p.z-.07f),v(0,1.195f,0),v(0,1.300f,-.02f),.0060f,.0480f),.020f);}
 static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z-.004f)/K),ha=v(a.x/K,h.y,h.z);V el=add(S,mul(D7,UA)),wr=add(S,mul(D7,UA+FA));el.z=-.015f;wr.z=-.002f;V r=sub(a,S);float t=dot(r,D7),n=-(r.x+r.y)*.70710678f,zc=a.z-(-.012f+(t>UA?(t-UA)/FA*.010f:0)),y=p.y,ang=atan2f(p.x,p.z);

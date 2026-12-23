@@ -118,3 +118,6 @@ for(int i=0;i<n;i++){V q=v(p[i*3],p[i*3+1],p[i*3+2]);if(part>=0)out[i]=one(c,par
 
 // 下顎線：從下巴往後往上斜切一刀（Y＝下巴底、Z＝下巴前後位置、S＝往耳朵上升的斜度、R＝稜線圓潤度）。要在接脖子之前用
 #define JAWCUT(Y,Z,S,R) d=smax(d,(Y)+(S)*cl((Z)-a.z,-.03f,.095f)-a.y,R);
+
+// 臉頰的平面：從顴骨、下顎角、下巴側邊三點拉一個面，把鼓出來的部分削掉（法向量 NX,NY,NZ、距離 O、轉折圓潤度 R）
+#define CHEEKPLANE(NX,NY,NZ,O,R) d=smax(d,(NX)*a.x+(NY)*a.y+(NZ)*a.z-(O),R);

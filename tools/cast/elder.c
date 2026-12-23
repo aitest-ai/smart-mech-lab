@@ -21,7 +21,7 @@ F eHead(V p0){V p=v(p0.x,p0.y-OY,p0.z-.006f);V a=v(fabsf(p.x),p.y,p.z);
   d=smin(d,ell(a,v(.045f,1.1235f,.0865f),v(.022f,.0065f,.010f)),.012f);       // 眼袋
   d=smin(d,ell(a,v(.043f,1.1790f,.0850f),v(.030f,.012f,.014f)),.030f);        // 眉骨
   d=smin(d,cone(a,v(0,1.166f,.0985f),v(0,1.124f,.1190f),.0085f,.0100f),.016f);d=smin(d,ell(a,v(0,1.1185f,.1235f),v(.0125f,.0105f,.0120f)),.010f);d=smin(d,ell(a,v(.0125f,1.1140f,.1130f),v(.0082f,.0075f,.0100f)),.008f);d=smax(d,-ell(a,v(.0070f,1.1065f,.1190f),v(.0040f,.0030f,.0045f)),.004f);
-  JAWCUT(1.0250f,.0660f,.40f,.0100f)
+  CHEEKPLANE(0.809f,-0.459f,0.367f,-0.4184f,0.012f)CHEEKPLANE(0.701f,-0.240f,0.671f,-0.1635f,0.014f)JAWCUT(1.0250f,.0660f,.40f,.0075f)
   MOUTHFORM(1.0830f,0.0272f,0.0056f)
 #define GR(D,W,...) {V Q[]={__VA_ARGS__};float g=1;for(int i=0;i+1<(int)(sizeof(Q)/sizeof(V));i++)g=mn(g,cone(a,Q[i],Q[i+1],0,0));d+=D*expf(-(g/W)*(g/W));}
   if(p.z>.03f&&p.y>1.03f&&p.y<1.24f){

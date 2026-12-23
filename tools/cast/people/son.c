@@ -21,7 +21,7 @@ F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);f
   d=smin(d,cone(a,v(0,.0180f,.0830f),v(0,-.0200f,.1030f),.0070f,.0088f),.013f);d=smin(d,ell(a,v(0,-.0255f,.1055f),v(.0118f,.0098f,.0112f)),.009f);d=smin(d,ell(a,v(.0120f,-.0290f,.0960f),v(.0074f,.0072f,.0095f)),.007f);d=smax(d,-ell(a,v(.0064f,-.0360f,.1005f),v(.0038f,.0028f,.0044f)),.004f);
   
   if(p.z>.02f){V Q[]={{.0190f,-.0230f,.0920f},{.0300f,-.0420f,.0850f},{.0340f,-.0560f,.0780f}};d+=groove(a,Q,3,.0010f,.0040f);}
-  MOUTHFORM(-.0600f,0.0268f,0.0048f)JAWCUT(-.1130f,.0600f,.42f,.0075f)return d;}
+  MOUTHFORM(-.0600f,0.0268f,0.0048f)CHEEKPLANE(0.800f,-0.386f,0.459f,0.0895f,0.012f)CHEEKPLANE(0.701f,-0.240f,0.671f,0.0966f,0.014f)JAWCUT(-.1130f,.0600f,.42f,.0050f)return d;}
 F headS(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.300f,-.026f),v(0,1.490f,-.019f),.0530f,.0475f),.011f);d=smin(d,cone(n,v(.013f,1.335f,.018f),v(.043f,1.485f,-.018f),.0095f,.0120f),.013f);return smin(d,ell(n,v(0,1.405f,.0230f),v(.0080f,.0130f,.0090f)),.018f);}
 static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z-.004f)/K),ha=v(a.x,h.y,h.z);V el=add(S,mul(D7,UA)),wr=add(S,mul(D7,UA+FA));el.z=-.016f;wr.z=-.004f;V r=sub(a,S);float t=dot(r,D7),n=-(r.x+r.y)*.70710678f,zc=a.z-(-.014f+(t>UA?(t-UA)/FA*.010f:0)),y=p.y,ang=atan2f(p.x,p.z);
   V q=rotY(sub(a,v(.098f,0,-.012f)),.13f);
