@@ -33,17 +33,25 @@ const project = () => ({
   monitors: [], extensions: ['mech'], meta: { semver: '3.0.0', vm: '0.2.0', agent: 'smart-mech-lab' },
 });
 // 每一題的起始作品：看到 X 就做 Y，不然繼續巡邏；加上換裝
-const STARTERS = { t1: ['阿嬤的藥', 'mech_remind', 'starter.json'], t2: ['跌倒', 'mech_call', 'starter_t2.json'], t3: ['家人', 'mech_open', 'starter_t3.json'], t5: ['真的貓', 'mech_feed', 'starter_t5.json'] };
+const STARTERS = { t1: ['阿嬤的藥', 'mech_remind', 'starter.json'], t2: ['跌倒', 'mech_call', 'starter_t2.json'], t3: ['家人', 'mech_open', 'starter_t3.json'], t5: ['真的貓', 'mech_feed', 'starter_t5.json'], t6: ['資源回收', 'mech_recycle', 'starter_t6.json'], t7: ['燒焦了', 'mech_stove', 'starter_t7.json'], t8: ['水壺叫', 'mech_stove', 'starter_t8.json'], t9: null, t10: null };
+const look = (cls, act, els) => { const iff = B(els ? 'control_if_else' : 'control_if'), cond = B('mech_sees'); blocks[cond].fields.CLS = [cls, null]; boolIn(iff, 'CONDITION', cond); sub(iff, 'SUBSTACK', [B(act)]); if (els) sub(iff, 'SUBSTACK2', [B(els)]); return iff; };
+const define = (name, x, y, body) => { // 自訂積木
+  const def = B('procedures_definition', { top: true, x, y }), pro = B('procedures_prototype', { shadow: true }); blocks[pro].parent = def; blocks[def].inputs.custom_block = [1, pro];
+  blocks[pro].mutation = { tagName: 'mutation', children: [], proccode: name, argumentids: '[]', argumentnames: '[]', argumentdefaults: '[]', warp: 'false' }; chain(def, body);
+};
+const call = name => { const k = B('procedures_call'); blocks[k].mutation = { tagName: 'mutation', children: [], proccode: name, argumentids: '[]', warp: 'false' }; return k; };
 mkdirSync(new URL('../public/projects/', import.meta.url), { recursive: true });
-for (const [task, [cls, act, file]] of Object.entries(STARTERS)) {
+for (const [task, def] of Object.entries(STARTERS)) {
+  const [cls, act, file] = def || ['', '', `starter_${task}.json`];
   blocks = {}; n = 0;
   const hEvent = B('mech_whenEvent', { top: true, x: 40, y: 40 });
-  const iff = B('control_if_else');
-  const cond = B('mech_sees'); blocks[cond].fields.CLS = [cls, null];
-  boolIn(iff, 'CONDITION', cond);
-  sub(iff, 'SUBSTACK', [B(act)]);
-  sub(iff, 'SUBSTACK2', [B('mech_patrol')]);
-  chain(hEvent, [iff]);
+  if (task === 't9') { // 先去客廳茶几看看，看到老花眼鏡就拿給阿嬤
+    const go = B('mech_go'); setInput(go, 'PLACE', menu('PLACE', '1')); chain(hEvent, [go, look('老花眼鏡', 'mech_give')]);
+  } else if (task === 't10') { // 四種狀況各交給一個自訂積木
+    const L = [['桌上的東西', '看桌上的東西', '阿嬤的藥', 'mech_remind'], ['阿嬤', '看阿嬤', '跌倒', 'mech_call'], ['門口', '看門口', '家人', 'mech_open'], ['貓', '看貓', '真的貓', 'mech_feed']];
+    chain(hEvent, L.map(([kind, name]) => { const f = B('control_if'), c = B('mech_iskind'); blocks[c].fields.KIND = [kind, null]; boolIn(f, 'CONDITION', c); sub(f, 'SUBSTACK', [call(name)]); return f; }));
+    L.forEach(([, name, cls, act], i) => define(name, 420 + (i % 2) * 340, 240 + (i >> 1) * 260, [look(cls, act, 'mech_patrol')]));
+  } else chain(hEvent, [look(cls, act, 'mech_patrol')]);
   const hPaint = B('mech_whenPaint', { top: true, x: 420, y: 40 });
   const c1 = B('mech_setColor'), c2 = B('mech_setColor');
   [[c1, '機身', '#f4f1ea'], [c2, '眼睛', '#7ff3e6']].forEach(([k, p, c]) => { blocks[k].fields.PART = [p, null]; blocks[k].inputs.COLOR = [1, [9, c]]; });

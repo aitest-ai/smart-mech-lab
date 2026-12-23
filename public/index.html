@@ -117,6 +117,22 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 #taskSel{font:inherit;font-weight:800;font-size:inherit;color:inherit;border:0;background:transparent;padding:0 4px 0 0;cursor:pointer}
 #houseView{position:relative;width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#e9e4da;touch-action:none}
 #houseView canvas{position:absolute;inset:0;width:100%;height:100%}
+/* 題目 6：選東西、搬照片 */
+#strip{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}#strip:empty{display:none}
+#strip button{display:grid;justify-items:center;gap:2px;width:74px;border:2px solid transparent;border-radius:10px;background:#fff;padding:4px 2px;font-size:12px;font-weight:700;line-height:1.2}#strip img{width:44px;height:44px;border-radius:8px}#strip button.on{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 14%,#fff)}
+#mv{position:fixed;z-index:30;display:grid;gap:5px;justify-items:stretch;background:#fff;border-radius:14px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.28)}#mv[hidden]{display:none}#mv img{width:120px;height:120px;border-radius:10px;justify-self:center}
+#mv button{border:2px solid var(--c,var(--line));border-radius:10px;background:#fff;color:var(--c,var(--mute));font-weight:800;font-size:14px;padding:6px 12px}
+.nb{display:grid;justify-items:center;border:0;background:none;padding:0;cursor:pointer}.nb small{color:var(--c);font-weight:800}.det .near{flex-wrap:wrap}
+/* 題目 8：錄音棚 */
+#soundView{border-radius:14px;background:#0c0e28;overflow:hidden}#soundView[hidden]{display:none}.sg{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden}.sg img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sg span{position:absolute;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px #000}.sg .hi{left:10px;top:8px}.sg .lo{left:10px;bottom:8px}.sg .tm{right:10px;bottom:8px}
+#sndBar{position:absolute;top:0;bottom:0;left:0;width:3px;background:#fff;opacity:0}@keyframes sweep{0%{left:0;opacity:.9}99%{left:100%;opacity:.9}100%{left:100%;opacity:0}}
+.sr{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;color:#fff}
+/* 題目 9、10 */
+.habit{background:#fff;border-radius:12px;padding:8px 12px;margin:8px 0;display:grid;gap:2px;font-size:14px}.habit>b{color:var(--teal2)}.habit span{display:flex;justify-content:space-between;gap:10px}.habit i{font-style:normal;font-weight:800}
+.trail{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.trail span{display:grid;justify-items:center;gap:2px;border:2px solid var(--line);border-radius:12px;padding:6px 8px;font-size:13px}.trail span.hit{border-color:var(--good)}.trail img{width:64px;height:64px;border-radius:8px}.trail i{font-style:normal;color:var(--mute)}
+#mixView{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}#mixView[hidden]{display:none}.mix{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:8px;align-content:space-between}.mix.none{border-color:var(--bad)}.mix .mh b{display:block;font-size:17px}.mix small{color:var(--mute)}.mix .ph{display:flex;flex-wrap:wrap;gap:3px}.mix .ph img{width:34px;height:34px;border-radius:5px}.mix button{justify-self:start}
+.m4{grid-template-columns:repeat(4,1fr)!important}.fp small{grid-column:1/-1;color:var(--mute);font-weight:400}.grp{flex-wrap:wrap}.smk{font-weight:800;margin-left:8px}
 /* 2 編程式：只留下 Scratch 的程式區 */
 #code{padding:0;overflow:hidden}
 #code .top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -205,6 +221,9 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
       <div class="sv">
         <div id="studioView"><div class="loading" id="studioMsg">正在架設攝影棚…</div><div class="vf"></div></div>
         <div id="houseView" hidden><div class="loading" id="houseMsg">正在佈置阿嬤的家…</div><div class="vf"></div></div>
+        <div id="soundView" hidden><div class="sg"><img id="sndImg" alt="聲音的圖片"><i id="sndBar"></i><span class="hi">高音</span><span class="lo">低音</span><span class="tm">時間 →</span></div><div class="sr"><b id="sndName"></b><button class="btn alt sm" id="sndPlay">聽一次</button></div></div>
+        <div id="mixView" hidden></div>
+        <div id="strip"></div>
         <div class="opts">
           <div class="seg" id="lies"></div><div class="seg" id="lights"></div><div class="seg" id="bgs"></div>
         </div>
@@ -243,6 +262,7 @@ header .who{margin-left:auto;color:var(--mute);font-size:14px;display:flex;gap:1
 
 </div>
 <div id="toast" hidden></div>
+<div id="mv" hidden></div>
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module" src="/js/main.js"></script>
 

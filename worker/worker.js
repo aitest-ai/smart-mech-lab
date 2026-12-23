@@ -1,14 +1,7 @@
 // 智慧機甲研究所：後端 API（Cloudflare Worker + D1）
 // 網頁本身放在 Vercel，/api/* 轉到這裡。檢定在這裡評分，檢定牌不會送到學生的瀏覽器。
-import { compileProject, mission, cleanExamples, cleanPhotos, visGuess, rng, TASKS, RULES, passOf } from '../public/js/engine.js';
-import { roomOf } from '../public/js/scenes.js';
-import * as T1 from './data-t1.js';
-import { EXAM3D } from './data-t1-3d.js';
-import { EXAM_T2 } from './data-t2-3d.js';
-import { EXAM_T3 } from './data-t3-3d.js';
-import { EXAM_T4 } from './data-t4-3d.js';
-import { EXAM_T5 } from './data-t5-3d.js';
-const DATA = { t1: T1 };
+import { compileProject, mission, cleanPhotos, seer, TASKS, RULES, passOf } from '../public/js/engine.js';
+import { deal } from './deal.js';
 const now = () => Date.now();
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const fail = (msg, s = 400) => json({ error: msg }, s);
@@ -128,21 +121,8 @@ async function api(req, env, url, p) {
     let ir; try { ir = compileProject(proj); } catch (e) { return fail('程式讀不出來，請重新整理網頁再試一次'); }
     const photos = cleanPhotos(task, body.photos);
     if (new Set(photos.map(p => p.cls)).size < 2) return fail('至少要拍兩類東西給機甲看');
-    // 題目 1：每個時段從那間房間的檢定畫面裡抽一個；題目 2、3：從全部的畫面裡抽（不重複）
-    const seed = 1 + Math.floor(Math.random() * 999999), R = rng(seed), used = new Set(), pool = [];
-    const ALL = { t2: EXAM_T2, t3: EXAM_T3, t4: EXAM_T4, t5: EXAM_T5 }[task.id];
-    if (ALL) while (pool.length < RULES.EVENTS) {
-      const k = Math.floor(R() * ALL.length); if (used.has(k)) continue; used.add(k);
-      const x = ALL[k]; pool.push({ id: 'g' + k, truth: x.truth, vec: x.vec, room: x.room, scene: x.scene, temp: x.scene.temp });
-    }
-    else for (let i = 0; i < RULES.EVENTS; i++) {
-      const room = roomOf(task.id, 7 + i), list = EXAM3D[room] || []; let k, tries = 0;
-      do { k = Math.floor(R() * list.length); } while (used.has(room + k) && ++tries < 50);
-      used.add(room + k); pool.push({ id: room + k, truth: list[k].truth, vec: list[k].vec, item: list[k].item, room });
-    }
-    const r = mission(task, ir, {}, pool, {}, seed, RULES.EVENTS, card => {
-      const g = visGuess(card.vec, photos, task.sim); return { label: g.label, conf: g.conf, near: [] };
-    }, true), c = r.count;
+    const seed = 1 + Math.floor(Math.random() * 999999), pool = deal(task, seed); // 抽題
+    const r = mission(task, ir, {}, pool, {}, seed, pool.length, seer(task, photos), true), c = r.count;
     const per = Object.fromEntries(Object.keys(task.classes).map(k => [k, photos.filter(p => p.cls === k).length]));
     await db.batch([
       db.prepare('INSERT INTO exams (user_id, task, score, n_right, n_ask, n_fuss, n_miss, n_harm, used, ex, stats, seed, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(me.id, task.id, r.score, c.right || 0, (c.ask || 0) + (c.askOver || 0), c.fuss || 0, c.miss || 0, c.harm || 0, photos.length, JSON.stringify(per), JSON.stringify(ir.stats), seed, now()),
@@ -150,7 +130,7 @@ async function api(req, env, url, p) {
       db.prepare('INSERT INTO telemetry (user_id, day, uploads) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET uploads=uploads+1').bind(me.id, day()),
     ]);
     // 回傳每個狀況機甲看到什麼、做了什麼、結果如何，以及東西擺在哪裡（播放用）；不回傳特徵
-    return json({ score: r.score, pass: r.score >= passOf(task), count: c, err: r.err, warn: r.warn, events: r.events.map((e, i) => ({ label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say, room: e.room, temp: e.temp, item: pool[i].item, scene: pool[i].scene })), now: now() });
+    return json({ score: r.score, pass: r.score >= passOf(task), count: c, err: r.err, warn: r.warn, events: r.events.map((e, i) => ({ kind: e.kind, smoke: e.smoke, where: e.where, trail: e.trail && e.trail.map(t => ({ at: t.at, label: t.label, conf: t.conf })), label: e.label, conf: e.conf, act: e.act, out: e.out, pts: e.pts, hour: e.hour, say: e.say, room: e.room, temp: e.temp, item: pool[i].item, scene: pool[i].scene })), now: now() });
   }
 
   /* ---------- 老師 ---------- */

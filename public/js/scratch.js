@@ -4,7 +4,7 @@ export const editor = ed;
 
 const COLOR = { color1: '#2f8f8a', color2: '#267873', color3: '#1f6b67' };
 let CLS = ['阿嬤的藥', '零食', '其他東西']; // 「看到的是」選單：跟著目前的題目換
-let ACTS = ['remind', 'ask', 'patrol'], ROOMB = false, TEMPB = false; // 只顯示這一題用得到的積木
+let ACTS = ['remind', 'ask', 'patrol'], ROOMB = false, MORE = {}; // 只顯示這一題用得到的積木
 const PARTS = ['機身', '底盤', '眼睛', '徽章'];
 
 // 智慧機甲擴充積木。按綠旗時機甲不會真的出任務，所以這裡只回傳示範用的數值
@@ -18,23 +18,25 @@ class MechExtension {
         { opcode: 'whenEvent', blockType: 'hat', text: '當機甲發現狀況', isEdgeActivated: false },
         { opcode: 'whenStart', blockType: 'hat', text: '當一天開始', isEdgeActivated: false },
         '---',
-        cmd('remind', '提醒吃藥並遞上'), cmd('call', '呼叫家人'), cmd('open', '開門'), cmd('ask', '請阿嬤確認'), cmd('refuse', '不開門並通知家人'), cmd('feed', '倒飼料'), cmd('tidy', '收進玩具箱'), cmd('patrol', '繼續巡邏'),
-        { opcode: 'say', blockType: 'command', text: '說 [TEXT]', arguments: { TEXT: { type: 'string', defaultValue: '阿嬤，該吃藥囉！' } } },
+        { opcode: 'go', blockType: 'command', text: '去 [PLACE] 看看', arguments: { PLACE: { type: 'string', menu: 'PLACE', defaultValue: '1' } }, hideFromPalette: !MORE.looks },
+        cmd('remind', '提醒吃藥並遞上'), cmd('call', '呼叫家人'), cmd('open', '開門'), cmd('ask', '請阿嬤確認'), cmd('refuse', '不開門並通知家人'), cmd('feed', '倒飼料'), cmd('tidy', '收進玩具箱'), cmd('recycle', '丟進資源回收'), cmd('food', '丟進廚餘桶'), cmd('trash', '丟進一般垃圾'), cmd('stove', '關火並開窗'), cmd('phone', '拿電話給阿嬤'), cmd('give', '拿給阿嬤'), cmd('patrol', '繼續巡邏'),
+        { opcode: 'say', blockType: 'command', text: '說 [TEXT]', arguments: { TEXT: { type: 'string', defaultValue: MORE.med ? '阿嬤，該吃藥囉！' : '阿嬤，我來幫忙！' } } },
         '---',
-        { opcode: 'sees', blockType: 'Boolean', text: '看到的是 [CLS] ？', arguments: { CLS: { type: 'string', menu: 'CLS', defaultValue: CLS[0] } } },
-        rep('label', '看到的東西'), rep('conf', '信心'), { ...rep('temp', '溫度'), hideFromPalette: !TEMPB }, rep('hour', '現在幾點'), { ...rep('room', '人在哪裡'), hideFromPalette: !ROOMB }, rep('asked', '今天問過幾次'), rep('lastAct', '上一次做的動作'),
+        { opcode: 'sees', blockType: 'Boolean', text: MORE.hear ? '聽到的是 [CLS] ？' : '看到的是 [CLS] ？', arguments: { CLS: { type: 'string', menu: 'CLS', defaultValue: CLS[0] } } },
+        rep('label', MORE.hear ? '聽到的聲音' : '看到的東西'), rep('conf', '信心'), { ...rep('temp', '溫度'), hideFromPalette: !MORE.temp }, { ...rep('smoke', '煙霧'), hideFromPalette: !MORE.smoke }, { ...rep('left', '還能看幾個地方'), hideFromPalette: !MORE.looks },
+        { opcode: 'iskind', blockType: 'Boolean', text: '現在要看的是 [KIND] ？', arguments: { KIND: { type: 'string', menu: 'KIND', defaultValue: '桌上的東西' } }, hideFromPalette: !MORE.kinds }, { ...rep('kind', '現在要看的是什麼'), hideFromPalette: !MORE.kinds }, rep('hour', '現在幾點'), { ...rep('room', '人在哪裡'), hideFromPalette: !ROOMB }, { ...rep('asked', '今天問過幾次'), hideFromPalette: !ACTS.includes('ask') }, rep('lastAct', '上一次做的動作'),
         '---',
         { opcode: 'whenPaint', blockType: 'hat', text: '當機甲換裝', isEdgeActivated: false },
         { opcode: 'setColor', blockType: 'command', text: '把 [PART] 設成 [COLOR]', arguments: { PART: { type: 'string', menu: 'PART', defaultValue: '機身' }, COLOR: { type: 'color', defaultValue: '#2f8f8a' } } },
         { opcode: 'setName', blockType: 'command', text: '機甲名字叫 [TEXT]', arguments: { TEXT: { type: 'string', defaultValue: '小幫手' } } },
       ],
-      menus: { CLS: { acceptReporters: false, items: 'clsItems' }, PART: { acceptReporters: false, items: PARTS } },
+      menus: { CLS: { acceptReporters: false, items: 'clsItems' }, PART: { acceptReporters: false, items: PARTS }, KIND: { acceptReporters: false, items: ['桌上的東西', '阿嬤', '門口', '貓'] }, PLACE: { acceptReporters: true, items: [['1', '客廳茶几'], ['2', '沙發'], ['3', '餐桌'], ['4', '流理台'], ['5', '床頭櫃'], ['6', '玄關櫃']].map(([value, n]) => ({ text: value + ' ' + n, value })) } },
     };
   }
   whenEvent() { return false; } whenStart() { return false; } whenPaint() { return false; }
   clsItems() { return CLS.slice(); }
-  remind() {} call() {} open() {} refuse() {} feed() {} tidy() {} ask() {} patrol() {} say() {}
-  sees() { return true; } label() { return CLS[0]; } conf() { return 80; } temp() { return 38; } hour() { return 8; } room() { return '客廳'; } asked() { return 0; } lastAct() { return '無'; }
+  remind() {} call() {} open() {} refuse() {} feed() {} tidy() {} recycle() {} food() {} trash() {} stove() {} phone() {} give() {} go() {} ask() {} patrol() {} say() {}
+  sees() { return true; } label() { return CLS[0]; } conf() { return 80; } temp() { return 38; } smoke() { return 30; } left() { return 4; } iskind() { return true; } kind() { return '阿嬤'; } hour() { return 8; } room() { return '客廳'; } asked() { return 0; } lastAct() { return '無'; }
   setColor() {} setName() {}
 }
 
@@ -116,7 +118,7 @@ export const projectJSON = () => ed.vm.toJSON();
 export const stopAll = () => ed.vm && ed.vm.stopAll();
 
 // 換題目時更新「看到的是」選單
-export function setClasses(names, acts, room, temp) {
-  CLS = names.slice(); ACTS = acts.slice(); ROOMB = !!room; TEMPB = !!temp;
+export function setClasses(names, acts, room, more) {
+  CLS = names.slice(); ACTS = acts.slice(); ROOMB = !!room; MORE = more || {};
   try { ed.vm && ed.vm.extensionManager && ed.vm.extensionManager.refreshBlocks(); } catch (e) { console.warn(e); }
 }

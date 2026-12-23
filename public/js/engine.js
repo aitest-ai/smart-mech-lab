@@ -14,8 +14,8 @@ export const RULES = {
 };
 export const OUTCOME = { right: '幫對了', ask: '問人確認', askOver: '問太多次', fuss: '白忙一場', miss: '漏掉', harm: '闖禍' };
 // 所有題目共用的動作；每一題只開放其中幾個
-export const ACT_NAME = { remind: '提醒吃藥並遞上', call: '呼叫家人', ask: '請阿嬤確認', open: '開門', refuse: '不開門並通知家人', feed: '倒飼料', tidy: '收進玩具箱', patrol: '繼續巡邏', idle: '沒有動作' };
-const ACTION_OPS = { mech_remind: 'remind', mech_call: 'call', mech_ask: 'ask', mech_open: 'open', mech_refuse: 'refuse', mech_feed: 'feed', mech_tidy: 'tidy', mech_patrol: 'patrol' };
+export const ACT_NAME = { remind: '提醒吃藥並遞上', call: '呼叫家人', ask: '請阿嬤確認', open: '開門', refuse: '不開門並通知家人', feed: '倒飼料', tidy: '收進玩具箱', recycle: '丟進資源回收', food: '丟進廚餘桶', trash: '丟進一般垃圾', stove: '關火並開窗', phone: '拿電話給阿嬤', give: '拿給阿嬤', patrol: '繼續巡邏', idle: '沒有動作' };
+const ACTION_OPS = { mech_remind: 'remind', mech_call: 'call', mech_ask: 'ask', mech_open: 'open', mech_refuse: 'refuse', mech_feed: 'feed', mech_tidy: 'tidy', mech_recycle: 'recycle', mech_food: 'food', mech_trash: 'trash', mech_stove: 'stove', mech_phone: 'phone', mech_give: 'give', mech_patrol: 'patrol' };
 export const ROOM_NAME = { entrance: '玄關', living: '客廳', kitchen: '廚房', bedroom: '臥室' };
 // 舊版「看到的是」選單的名稱（之前的作品還是要能用）
 const OLD_CLS = { 藥盒: 'pill', 零食罐: 'snack', 其他: 'other' };
@@ -56,7 +56,40 @@ export const TASKS = {
     actions: ['feed', 'tidy', 'ask', 'patrol'],
     table: { cat: { feed: 'right', tidy: 'harm', patrol: 'miss' }, toy: { tidy: 'right', feed: 'fuss', patrol: 'miss' }, pic: { patrol: 'right', feed: 'fuss', tidy: 'fuss' } },
   },
+  // 題目 6：孫子先拍好的照片有些放錯類。學生自己決定照片放哪一類（flat：籃子裡直接放照片，不照東西分列）
+  t6: {
+    id: 't6', name: '垃圾分類小老師', pass: 85, studio: 'house', cap: 24, flat: 1, given: 1,
+    classes: { recycle: '資源回收', food: '廚餘', trash: '一般垃圾' },
+    actions: ['recycle', 'food', 'trash', 'ask', 'patrol'],
+    table: { recycle: { recycle: 'right', food: 'fuss', trash: 'fuss', patrol: 'miss' }, food: { food: 'right', recycle: 'harm', trash: 'fuss', patrol: 'miss' }, trash: { trash: 'right', recycle: 'fuss', food: 'fuss', patrol: 'miss' } },
+  },
+  // 題目 7：漏掉燒焦最嚴重，白關一次火只扣一點點，所以門檻要訂得低一點
+  t7: {
+    id: 't7', name: '廚房冒煙了', pass: 85, studio: 'house', perItem: 6, items: 8, smoke: 1,
+    classes: { off: '沒開火', cook: '正常煮東西', burn: '燒焦了' },
+    actions: ['stove', 'ask', 'patrol'],
+    table: { off: { stove: 'fuss', patrol: 'right' }, cook: { stove: 'fuss', patrol: 'right' }, burn: { stove: 'right', patrol: 'harm' } },
+  },
+  // 題目 8：聲音變成圖片再辨識。任務裡常常有電視聲或雨聲
+  t8: {
+    id: 't8', name: '機甲的耳朵', pass: 80, studio: 'sound', perItem: 6, items: 8, sim: [0.86, 0.97],
+    classes: { kettle: '水壺叫', ring: '電話響', noise: '其他聲音' },
+    actions: ['stove', 'phone', 'ask', 'patrol'],
+    table: { kettle: { stove: 'right', phone: 'fuss', patrol: 'miss' }, ring: { phone: 'right', stove: 'fuss', patrol: 'miss' }, noise: { patrol: 'right', stove: 'fuss', phone: 'fuss' } },
+  },
+  // 題目 9：六個地方，一趟只能看 looks 個。拿對的眼鏡才算對
+  t9: {
+    id: 't9', name: '眼鏡在哪裡', pass: 80, studio: 'house', perItem: 6, items: 6, looks: 4,
+    classes: { glasses: '老花眼鏡', sun: '太陽眼鏡', other: '其他東西' },
+    actions: ['give', 'patrol'], table: { glasses: { give: 'right', patrol: 'miss' } },
+  },
 };
+// 題目 10：把題目 1、2、3、5 混在同一天。機甲知道現在是哪一種狀況，只拿那一種的照片來比
+export const KINDS = { item: { name: '桌上的東西', from: 't1' }, gran: { name: '阿嬤', from: 't2' }, door: { name: '門口', from: 't3' }, cat: { name: '貓', from: 't5' } };
+{ const src = Object.values(KINDS).map(k => TASKS[k.from]);
+  TASKS.t10 = { id: 't10', name: '阿嬤的一天', pass: 80, studio: 'mix', cap: 24, events: 12, temp: 1, room: 1, kinds: 1,
+    classes: Object.assign({}, ...src.map(t => t.classes)), actions: ['remind', 'call', 'open', 'refuse', 'feed', 'tidy', 'ask', 'patrol'], table: Object.assign({}, ...src.map(t => t.table)) }; }
+export const eventsOf = t => (t && t.events) || RULES.EVENTS;
 /* ---------------- 照片辨識（攝影棚版，伺服器和瀏覽器共用） ---------------- */
 // 特徵是長度 1 的向量；找最像的 K 張照片投票，信心看最像那張有多像（SIM_LO～SIM_HI 之間換算）
 export const VIS = { K: 3, SIM_LO: 0.6, SIM_HI: 0.9, DIM: 1280 }; // 校準（有包裝圖）：不同類的照片相似度中位數約 0.61，同一個東西換角度約 0.65～0.88
@@ -74,12 +107,18 @@ export function visGuess(vec, photos, range) { // range：這一題的相似度�
 }
 // 學生送來的照片特徵：檢查長度、數量，重新正規化
 // 一個籃子最多幾張：有道具的題目算「道具數 × 每樣張數」，其他題目每類固定張數
-export const classCap = task => task.perItem ? task.perItem * task.items : RULES.MAX_PHOTOS;
+export const classCap = task => task.cap ? task.cap : task.perItem ? task.perItem * task.items : RULES.MAX_PHOTOS;
+// 特徵壓縮：1280 個數字變成一小段文字（每個數字一個位元組），傳得快、伺服器也算得快
+export function packVec(v) { let m = 1e-9; for (const a of v) m = Math.max(m, a); let s = ''; for (const a of v) s += String.fromCharCode(Math.max(0, Math.min(255, Math.round(a / m * 255)))); return btoa(s); }
+export function unpackVec(q) { const s = atob(q), v = new Float32Array(s.length); let n = 0; for (let i = 0; i < v.length; i++) { const a = v[i] = s.charCodeAt(i); n += a * a; } n = Math.sqrt(n) || 1; for (let i = 0; i < v.length; i++) v[i] /= n; return v; }
+const QLEN = Math.ceil(VIS.DIM / 3) * 4;
 export function cleanPhotos(task, photos) {
   const out = [], per = {}, cap = classCap(task), total = task.perItem ? cap : cap * Object.keys(task.classes).length;
   for (const ph of (Array.isArray(photos) ? photos : []).slice(0, total)) {
-    if (!ph || !task.classes[ph.cls] || !Array.isArray(ph.vec) || ph.vec.length !== VIS.DIM) continue;
+    if (!ph || !task.classes[ph.cls]) continue; const q = typeof ph.q === 'string' && ph.q.length === QLEN && /^[A-Za-z0-9+/=]+$/.test(ph.q);
+    if (!q && (!Array.isArray(ph.vec) || ph.vec.length !== VIS.DIM)) continue;
     if ((per[ph.cls] = (per[ph.cls] || 0) + 1) > cap) continue;
+    if (q) { const v = unpackVec(ph.q); if (v.length === VIS.DIM) out.push({ cls: ph.cls, vec: v, n: out.length }); continue; }
     const v = ph.vec.map(Number); if (v.some(x => !isFinite(x))) continue;
     let n = 0; for (const a of v) n += a * a; n = Math.sqrt(n); if (n < 1e-6) continue;
     out.push({ cls: ph.cls, vec: v.map(a => a / n), n: out.length });
@@ -233,7 +272,7 @@ export function blockStats(ir) {
   const has = re => Object.keys(c.ops).some(k => re.test(k));
   c.concepts = { 順序: c.total > 0, 重複: has(/^control_(repeat|forever|repeat_until)/), 如果: has(/^control_if$/), 如果否則: has(/^control_if_else/), 條件組合: has(/^operator_(and|or|not)/), 變數: has(/^data_(set|change)variable/), 清單: has(/^data_.*list/), 自訂積木: has(/^procedures_call/), 廣播: has(/^event_broadcast/) };
   c.hats = { turn: (ir.turn || []).length, start: (ir.start || []).length };
-  c.ai = { 信心: has(/^mech_conf$/), 問人: has(/^mech_ask$/), 記次數: has(/^mech_asked$/), 溫度: has(/^mech_temp$/) };
+  c.ai = { 信心: has(/^mech_conf$/), 問人: has(/^mech_ask$/), 記次數: has(/^mech_asked$/), 溫度: has(/^mech_temp$/), 煙霧: has(/^mech_smoke$/), 去找: has(/^mech_go$/), 分狀況: has(/^mech_(is)?kind$/) };
   return c;
 }
 
@@ -282,6 +321,12 @@ export class Brain {
     const o = n.o, I = n.i || {}, ev = k => this.ev(I[k], fr);
     if (ACTION_OPS[o]) { if (phase === 'turn') { this.act = ACTION_OPS[o]; throw new Stop('act'); } return; }
     switch (o) {
+      case 'mech_go': { // 題目 9：去某個地方看一眼
+        const C = this.ctx; if (phase !== 'turn' || !C || !C.look) return;
+        const k = Math.round(toNum(ev('PLACE'))); if (!(k >= 1 && k <= 6)) { this.warn = this.warn || '只有 1 到 6 這六個地方可以去'; return; }
+        if (C.left <= 0) { this.warn = this.warn || '電力不夠了，沒辦法再去別的地方看'; return; }
+        C.left--; const p = C.look(k); C.at = k; C.label = p.label; C.labelName = p.labelName; C.conf = p.conf; return;
+      }
       case 'mech_say': this.say = toStr(ev('TEXT')).slice(0, 40); return;
       case 'control_if': if (toBool(ev('CONDITION'))) this.exec(n.s1 || [], fr, phase); return;
       case 'control_if_else': this.exec(toBool(ev('CONDITION')) ? (n.s1 || []) : (n.s2 || []), fr, phase); return;
@@ -367,6 +412,10 @@ export class Brain {
       case 'mech_label': return C.labelName || '不知道';
       case 'mech_conf': return C.conf || 0;
       case 'mech_temp': return C.temp || 0;
+      case 'mech_smoke': return C.smoke || 0;
+      case 'mech_left': return C.left || 0;
+      case 'mech_kind': return C.kindName || '';
+      case 'mech_iskind': return !!C.kindName && C.kindName === toStr(a('KIND'));
       case 'mech_hour': return C.hour || 0;
       case 'mech_room': return ROOM_NAME[C.room] || '';
       case 'mech_asked': return C.asked || 0;
@@ -417,23 +466,42 @@ export function classify(vec, examples, byId) {
 /* ---------------- 任務 ---------------- */
 // ir：compileProject 的結果；examples：{ 類別: [圖卡編號…] }；pool：這趟要抽的圖卡；byId：範例圖卡查表（要有 vec）
 // see：可以換成別的辨識方式（例如攝影棚拍的照片），收到 (狀況, 第幾個) 回傳 { label, conf, near:[{id, cls}] }
-export function mission(task, ir, examples, pool, byId, seed, n = RULES.EVENTS, see = null, ordered = false) {
+export const NOTHING = '什麼都沒有';
+// 用學生的照片辨識一個狀況：題目 10 只跟同一種狀況的照片比；題目 9 沒東西的地方直接回答「什麼都沒有」。near 用 pid 記照片編號
+export function seer(task, photos, pid = p => p.n) {
+  const by = {}; if (task.kinds) for (const k in KINDS) { const t = TASKS[KINDS[k].from]; by[k] = [photos.filter(p => t.classes[p.cls]), t.sim]; }
+  return card => {
+    if (card.none) return { label: null, conf: 100, near: [] };
+    const [ph, sim] = card.kind ? by[card.kind] : [photos, task.sim], g = visGuess(card.vec, ph, sim); return { label: g.label, conf: g.conf, near: g.near.map(n => ({ id: pid(n.p), cls: n.p.cls })) };
+  };
+}
+export function mission(task, ir, examples, pool, byId, seed, n = eventsOf(task), see = null, ordered = false) {
   const R = rng(seed), order = pool.slice();
   if (!ordered) for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const brain = new Brain(ir, seed); brain.resetRound(seed);
   const events = [], count = {}; let score = 0, asks = 0, last = null, err = brain.err, warn = null, steps = 0;
-  order.slice(0, n).forEach((card, i) => {
-    const p = see ? see(card, i) : classify(card.vec, examples, byId);
-    const d = brain.decide({ label: p.label, labelName: p.label ? task.classes[p.label] : '', conf: p.conf, hour: 7 + i, room: card.room || '', temp: card.temp || 0, asked: asks, last, turn: i + 1 });
+  const list = order.slice(0, n);
+  list.forEach((card, i) => {
+    const hour = card.hour || 7 + i, base = { hour, room: card.room || '', temp: card.temp || 0, smoke: card.smoke || 0, asked: asks, last, turn: i + 1, kindName: card.kind ? KINDS[card.kind].name : '' };
+    let p, d, trail = null, ctx;
+    if (task.looks) { // 題目 9：由程式決定要去哪裡看
+      trail = []; ctx = { ...base, label: null, labelName: '', conf: 0, left: task.looks, at: 0, look: k => { const g = see(card.spots[k], i); trail.push({ at: k, label: g.label, conf: g.conf, near: g.near }); return { ...g, labelName: g.label ? task.classes[g.label] : NOTHING }; } };
+      d = brain.decide(ctx); p = trail[trail.length - 1] || { label: null, conf: 0, near: [] };
+    } else {
+      p = see ? see(card, i) : classify(card.vec, examples, byId);
+      d = brain.decide({ ...base, label: p.label, labelName: p.label ? task.classes[p.label] : '', conf: p.conf });
+    }
     const act = task.actions.includes(d.act) ? d.act : 'patrol'; // 沒有做動作，或用了這一題沒有的動作，就當成繼續巡邏
     if (d.act && d.act !== 'idle' && !task.actions.includes(d.act)) d.warn = d.warn || `這一題用不到「${ACT_NAME[d.act]}」，機甲會繼續巡邏`;
     let out;
-    if (act === 'ask' && !task.table[card.truth].ask) { asks++; out = asks > RULES.ASK_FREE ? 'askOver' : 'ask'; }
+    if (trail) out = act !== 'give' ? 'miss' : ctx.at === card.where ? 'right' : 'fuss';
+    else if (act === 'ask' && !task.table[card.truth].ask) { asks++; out = asks > RULES.ASK_FREE ? 'askOver' : 'ask'; }
     else out = task.table[card.truth][act] || 'fuss';
     score += RULES.SCORE[out]; count[out] = (count[out] || 0) + 1; last = act; steps += d.steps;
     err = err || d.err; warn = warn || d.warn;
-    events.push({ i, id: card.id, truth: card.truth, label: p.label, conf: p.conf, near: p.near.map(x => ({ id: x.id, cls: x.cls })), act, idle: d.act === 'idle', say: d.say, out, pts: RULES.SCORE[out], hour: 7 + i, room: card.room || '', ...(card.temp ? { temp: card.temp } : {}) });
+    events.push({ i, id: card.id, truth: card.truth, label: p.label, conf: p.conf, near: p.near.map(x => ({ id: x.id, cls: x.cls })), act, idle: d.act === 'idle', say: d.say, out, pts: RULES.SCORE[out], hour, room: card.room || '', ...(card.temp ? { temp: card.temp } : {}), ...(task.smoke ? { smoke: card.smoke } : {}), ...(card.kind ? { kind: card.kind } : {}), ...(trail ? { trail, where: card.where } : {}) });
   });
+  if (list.length > 10) score = Math.round(score * 10 / list.length); // 狀況比較多的題目也換算成 100 分
   return { score: Math.max(0, score), raw: score, asks, count, events, err, warn, steps, used: Object.values(examples).reduce((s, a) => s + a.length, 0) };
 }
 // 把學生送來的範例清乾淨：只留這一題練習牌裡有的圖卡，每類最多 MAX_PER_CLASS 張，一張只能放一類

@@ -2,7 +2,7 @@
 <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 // 產生檢定用的畫面：每間房間 N 個狀況，用網頁本身的機甲相機和辨識模型算特徵（和學生看到的一模一樣）
-import { createStage } from '/js/stage3d.js'; import { SCENES, makeItem, makeT2, makeT3, makeT4, makeT5 } from '/js/scenes.js'; import { rng } from '/js/engine.js'; import * as VIS from '/js/vision.js';
+import { createStage } from '/js/stage3d.js'; import { SCENES, makeItem, makeT2, makeT3, makeT4, makeT5, makeT6, makeT7, T9_ITEMS, T9_PLACE } from '/js/scenes.js'; import { rng, packVec } from '/js/engine.js'; import * as SND from '/js/sounds.js'; import * as VIS from '/js/vision.js';
 const st = await createStage(document.getElementById('v'));
 const ROOM_HOUR = { kitchen: 7, living: 8, bedroom: 10 };
 window.gen = async (seed, n) => {
@@ -41,5 +41,10 @@ window.genT5 = async (seed, n) => { // 題目 5：真貓、玩偶、圖片
   for (let i = 0; i < n; i++) { const ev = makeT5(R), scene = { spot: ev.spot, thing: ev.thing, person: ev.person, temp: ev.temp }, shot = st.lookThing(scene), v = await VIS.embed(shot.rgba); out.push({ scene, room: ev.room, truth: ev.cls, vec: Array.from(v, x => Math.round(x * 1000) / 1000) }); }
   return out;
 };
+// 題目 6 垃圾、7 爐子、8 聲音、9 六個地方 × 六樣東西（檢定時伺服器再組成一趟）
+const things = (kit, make) => async (seed, n) => { await st.useKit(kit); const R = rng(seed), out = []; for (let i = 0; i < n; i++) { const ev = make(R), scene = { spot: ev.spot, thing: ev.thing, person: ev.person, ...(ev.smoke != null ? { smoke: ev.smoke } : {}) }; out.push({ scene, room: ev.room, truth: ev.cls, q: packVec(await VIS.embed(st.lookThing(scene).rgba)) }); } return out; };
+window.genT6 = things('t6', makeT6); window.genT7 = things('t7', makeT7);
+window.genT8 = async (seed, n) => { const R = rng(seed), out = []; for (let i = 0; i < n; i++) { const ev = SND.makeT8(R); out.push({ scene: { spot: ev.spot, sound: ev.sound, light: ev.light }, room: ev.room, truth: ev.cls, q: packVec(await VIS.embed(SND.record(ev.sound).rgba)) }); } return out; };
+window.genT9 = async (seed, n) => { await st.useKit('t9'); const R = rng(seed), out = [], f = x => +x.toFixed(3); for (const place in T9_PLACE) for (const p in T9_ITEMS) for (let i = 0; i < n; i++) { const thing = { p, place, yaw: f((R() * 2 - 1) * 1.1), person: { el: f(0.45 + R() * 0.75), k: f(1.8 + R() * 1.6), daz: f((R() * 2 - 1) * 0.8), light: ['day', 'day', 'warm', 'dim'][Math.floor(R() * 4)] } }; out.push({ scene: thing, room: T9_PLACE[place].room, truth: T9_ITEMS[p].cls, q: packVec(await VIS.embed(st.lookThing({ thing, person: thing.person }).rgba)) }); } return out; };
 window.ready = true;
 </script>

@@ -18,11 +18,11 @@ async def main():
         return rows
 try: rows = asyncio.run(main())
 finally: srv.terminate(); shutil.rmtree(tmp, ignore_errors=True)
-if TASK in ('t2', 't3', 't4', 't5'):
+if TASK != 't1':
     out = os.path.join(ROOT, f'worker/data-{TASK}-3d.js')
     with open(out, 'w') as f:
-        f.write('// 題目 2、3 的 3D 檢定畫面（由 tools/exam3d/build.py 產生，請勿手改）：場景和機甲相機看到的特徵\n')
-        f.write(f'export const EXAM_{TASK.upper()} = ' + json.dumps([{'scene': r['scene'], 'room': r['room'], 'truth': r['truth'], 'vec': r['vec']} for r in rows], separators=(',', ':')) + ';\n')
+        f.write(f'// 題目 {TASK[1:]} 的檢定資料（由 tools/exam3d/build.py 產生，請勿手改）：場景和機甲相機看到的特徵\n')
+        f.write(f'export const EXAM_{TASK.upper()} = ' + json.dumps([{'scene': r['scene'], 'room': r['room'], 'truth': r['truth'], **({'q': r['q']} if 'q' in r else {'vec': r['vec']})} for r in rows], separators=(',', ':')) + ';\n')
     print('wrote', out, os.path.getsize(out), 'truth', {c: sum(r['truth'] == c for r in rows) for c in sorted({r['truth'] for r in rows})})
     sys.exit(0)
 pool = {}

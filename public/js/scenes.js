@@ -120,3 +120,62 @@ export function makeT5(R, only) {
   return { cls: I.cls, key: p, room: T5_PLACE[place].room, spot: 'Spot_' + T5_PLACE[place].room, temp: +temp.toFixed(1), thing: { p, place, yaw: f((R() * 2 - 1) * free), ...(hot ? { hot } : {}), ...(I.pic ? { im } : {}) },
     person: { el: f(0.08 + R() * 0.75), k: f(1.7 + R() * 1.9), daz: f((R() * 2 - 1) * 0.75), light: l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim' } };
 }
+
+// ---------------- 題目 6：垃圾分類小老師 ----------------
+// 孫子先拍好 27 張照片，裡面有放錯類的（KID_WRONG）。學生要自己找出來搬回正確的類別
+const F6 = (cls, name, g, home) => ({ cls, name, g, home });
+export const T6_ITEMS = {
+  bottle: F6('recycle', '寶特瓶', 'bottle', 'tb_living'), can: F6('recycle', '鋁罐', 'can', 'tb_kitchen'), news: F6('recycle', '舊報紙', 'news', 'fl_living'),
+  banana: F6('food', '香蕉皮', 'banana', 'tb_kitchen'), apple: F6('food', '蘋果核', 'apple', 'tb_living'), toast: F6('food', '吃剩的吐司', 'toast', 'tb_kitchen'),
+  tissue: F6('trash', '用過的衛生紙', 'tissue', 'fl_bedroom'), brush: F6('trash', '舊牙刷', 'brush', 'tb_bedroom'), bowl: F6('trash', '打破的碗', 'bowl', 'fl_kitchen'),
+};
+export const T6_LIE = { bottle: 1, can: 1, apple: 1 };
+const T6_AT = ['fl_living', 'fl_kitchen', 'fl_bedroom', 'fl_entrance', 'tb_living', 'tb_kitchen', 'tb_bedroom'];
+const f3 = x => +x.toFixed(3), LIGHT3 = R => { const l = R(); return l < 0.5 ? 'day' : l < 0.8 ? 'warm' : 'dim'; };
+export function makeT6(R, only) {
+  const pick = a => a[Math.floor(R() * a.length)], c = R(), cls = c < 0.34 ? 'recycle' : c < 0.67 ? 'food' : 'trash', p = only || pick(Object.keys(T6_ITEMS).filter(k => T6_ITEMS[k].cls === cls)), place = pick(T6_AT), lie = T6_LIE[p] && R() < 0.5 ? 1 : 0;
+  return { cls: T6_ITEMS[p].cls, key: p, room: T5_PLACE[place].room, spot: 'Spot_' + T5_PLACE[place].room, thing: { p, place, yaw: f3(R() * 6.283), ...(lie ? { lie } : {}) }, person: { el: f3(0.3 + R() * 0.8), k: f3(1.8 + R() * 1.6), daz: f3((R() * 2 - 1) * 0.8), light: LIGHT3(R) } };
+}
+// 孫子的照片：每樣三張；牙刷和吐司全部放錯（他真的以為是那一類），另外幾張是手滑放錯
+export function kidPhotos() {
+  const wrong = { 'brush0': 'recycle', 'brush1': 'recycle', 'brush2': 'recycle', 'toast0': 'trash', 'toast1': 'trash', 'can1': 'trash', 'tissue2': 'food', 'news0': 'food', 'apple1': 'recycle', 'bowl2': 'recycle' }, out = [];
+  Object.keys(T6_ITEMS).forEach((p, i) => { for (let k = 0; k < 3; k++) out.push({ cls: wrong[p + k] || T6_ITEMS[p].cls, pose: { p, az: f3(-0.7 + k * 0.7 + i * 0.06), el: f3(0.45 + ((i + k) % 3) * 0.2), k: f3(1.9 + ((i * 2 + k) % 3) * 0.3), light: k === 2 ? 'warm' : 'day', ...(T6_LIE[p] && k === 1 ? { lie: 1 } : {}) } }); });
+  return out.sort((a, b) => (a.pose.az * 97 + a.pose.k * 31) % 1 - (b.pose.az * 97 + b.pose.k * 31) % 1);
+}
+
+// ---------------- 題目 7：廚房冒煙了 ----------------
+// 三種狀況、兩種鍋子。剛開始燒焦的時候只有淡淡的煙，看起來很像水蒸氣；煙霧偵測器的數字也會重疊
+export const T7_PLACE = { stove: { room: 'kitchen', at: [2.48, 3.12, 0.9], bot: [2.86, 2.42], via: [3.3, 1.9], gran: [1.98, 2.38] } };
+const F7 = (cls, name, g, fire, fx, sm) => ({ cls, name, g, fire, fx, sm, home: 'stove' });
+export const T7_ITEMS = {
+  off_pot: F7('off', '湯鍋沒開火', 'pot', 0, null, [0, 6]), off_pan: F7('off', '平底鍋沒開火', 'pan', 0, null, [0, 6]),
+  cook_pot: F7('cook', '正在煮湯', 'pot', 1, 'steam', [8, 34]), cook_pan: F7('cook', '正在煎魚', 'pan', 1, 'steam', [16, 48]),
+  burn_few: F7('burn', '湯鍋開始燒焦', 'potm', 1, 'haze', [32, 70]), burn_few2: F7('burn', '魚開始燒焦', 'panm', 1, 'haze', [32, 70]), burn_pot: F7('burn', '湯鍋燒焦了', 'potb', 1, 'smoke', [58, 99]), burn_pan: F7('burn', '魚燒焦了', 'panb', 1, 'smoke', [58, 99]),
+};
+export function makeT7(R, only) {
+  const pick = a => a[Math.floor(R() * a.length)], c = R(), cls = c < 0.2 ? 'off' : c < 0.6 ? 'cook' : 'burn', p = only || pick(Object.keys(T7_ITEMS).filter(k => T7_ITEMS[k].cls === cls)), I = T7_ITEMS[p], [a, b] = I.sm;
+  return { cls: I.cls, key: p, room: 'kitchen', spot: 'Spot_kitchen', smoke: Math.round(a + R() * (b - a)), thing: { p, place: 'stove', yaw: 0, v: 1 + Math.floor(R() * 40) }, person: { el: f3(0.18 + R() * 0.62), k: f3(1.6 + R() * 1.3), daz: f3((R() * 2 - 1) * 0.8), light: LIGHT3(R) } };
+}
+
+// ---------------- 題目 9：眼鏡在哪裡 ----------------
+// 六個地方，一趟只能看五個。阿嬤早上在客廳看報紙、中午在廚房、下午在臥室和玄關，眼鏡大多留在那附近
+export const T9_PLACE = {
+  1: { name: '客廳茶几', room: 'living', at: [-1.62, 1.6, 0.45], bot: [-0.92, 1.35] }, 2: { name: '沙發', room: 'living', at: [-1.38, 2.92, 0.392], bot: [-0.9, 2.25] },
+  3: { name: '餐桌', room: 'kitchen', at: [1.75, 1.4, 0.76], bot: [1.2, 0.72] }, 4: { name: '流理台', room: 'kitchen', at: [1.22, 3.06, 0.9], bot: [0.45, 2.42] },
+  5: { name: '床頭櫃', room: 'bedroom', at: [6.42, 3.13, 0.55], bot: [6.57, 2.45] }, 6: { name: '玄關櫃', room: 'entrance', at: [-6.82, 2.1, 0.99], bot: [-6.1, 1.85] },
+};
+const F9 = (cls, name, g, home) => ({ cls, name, g, home });
+export const T9_ITEMS = {
+  gl: F9('glasses', '老花眼鏡（打開）', 'gl', '1'), glf: F9('glasses', '老花眼鏡（折起來）', 'glf', '3'), sg: F9('sun', '太陽眼鏡（打開）', 'sg', '6'), sgf: F9('sun', '太陽眼鏡（折起來）', 'sgf', '5'),
+  mag: F9('other', '放大鏡', 'mag', '1'), key: F9('other', '鑰匙', 'key', '6'),
+};
+export const T9_LOOKS = 4, HABIT9 = h => h < 11 ? [1, 2] : h < 14 ? [3, 4] : [5, 6]; // 一趟能看幾個地方；幾點通常放在哪裡
+const view9 = (R, p, place) => ({ p, place: String(place), yaw: f3((R() * 2 - 1) * 1.1), person: { el: f3(0.45 + R() * 0.75), k: f3(1.8 + R() * 1.6), daz: f3((R() * 2 - 1) * 0.8), light: 'day' } });
+export function makeT9(R, hour) {
+  const pick = a => a[Math.floor(R() * a.length)], H = HABIT9(hour), rest = [1, 2, 3, 4, 5, 6].filter(x => !H.includes(x)), where = R() < 0.88 ? pick(H) : pick(rest), light = LIGHT3(R), spots = {};
+  for (let i = 1; i <= 6; i++) { const p = i === where ? pick(['gl', 'glf']) : pick(['sg', 'sgf', 'mag', 'key', 'none', 'none']); spots[i] = view9(R, p, i); spots[i].person.light = light; }
+  return { cls: 'glasses', where, room: 'living', spot: 'Spot_living', spots };
+}
+export function makeView9(R, p) { const v = view9(R, p, 1 + Math.floor(R() * 6)); v.person.light = LIGHT3(R); return { cls: T9_ITEMS[p].cls, key: p, room: T9_PLACE[v.place].room, spot: 'Spot_living', thing: { p, place: v.place, yaw: v.yaw }, person: v.person }; }
+
+export const ITEMS_OF = { t5: T5_ITEMS, t6: T6_ITEMS, t7: T7_ITEMS, t9: T9_ITEMS }, PLACE_OF = { t5: T5_PLACE, t6: T5_PLACE, t7: T7_PLACE, t9: T9_PLACE };

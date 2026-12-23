@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><div id="v" style="width:500px;height:300px;position:relative"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+// 題目 6～9：模擬不同的學生怎麼拍、怎麼錄（給 validate_new.mjs 用）
+import { createStage } from '/js/stage3d.js'; import { ITEMS_OF, kidPhotos, T6_LIE } from '/js/scenes.js'; import * as VIS from '/js/vision.js'; import { rng, packVec } from '/js/engine.js'; import * as SND from '/js/sounds.js';
+const st = await createStage(document.getElementById('v')), T = window.TASK, items = T === 't8' ? SND.T8_ITEMS : ITEMS_OF[T]; if (T !== 't8') await st.useKit(T);
+const emb = async ps => packVec(await VIS.embed((T === 't8' ? SND.record(ps) : st.shootThing(ps)).rgba));
+async function set(n, vary, seed) {
+  const R = rng(seed), out = [];
+  for (const p in items) for (let i = 0; i < n; i++) {
+    const ps = T === 't8' ? { p, bg: vary ? ['quiet', 'tv', 'rain'][i % 3] : 'quiet', far: vary ? R() * 0.8 : 0, n: seed * 100 + i } : n === 1 ? { p, az: 0.3, el: 0.6, k: 2.2, light: 'day', v: 3 } : { p, az: -0.95 + i * (1.9 / (n - 1)) + R() * 0.1, el: 0.3 + R() * 0.7, k: 1.7 + R() * 1.2, light: vary ? ['day', 'warm', 'dim'][i % 3] : 'day', v: 1 + Math.floor(R() * 40), ...(T6_LIE[p] && vary && i % 2 ? { lie: 1 } : {}) };
+    out.push({ cls: items[p].cls, key: p, q: await emb(ps) });
+  }
+  return out;
+}
+window.sets = async () => {
+  const r = {}; if (T === 't6') { const k = []; for (const x of kidPhotos()) k.push({ cls: x.cls, key: x.pose.p, q: await emb(x.pose) }); const good = k.map(x => ({ ...x, cls: items[x.key].cls })); r['孫子的原樣'] = [k]; r['拿掉放錯的'] = [k.filter(x => x.cls === items[x.key].cls)]; r['全部搬對'] = [good]; r['搬對再補拍1張'] = [good.concat(await set(2, 1, 33)).slice(0, 72)]; r['搬對一半'] = [k.map((x, i) => i % 2 ? good[i] : x)]; return r; }
+  for (const [k, n, l] of [['每樣1張', 1, 0], ['每樣3張', 3, 0], ['每樣3張有變化', 3, 1], ['每樣6張', 6, 0], ['每樣6張有變化', 6, 1]]) r[k] = [await set(n, l, 11), await set(n, l, 22)]; return r;
+};
+window.ready = true;
+</script>
