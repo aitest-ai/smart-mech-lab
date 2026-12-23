@@ -12,33 +12,37 @@ static float paw(V p,int o,float yaw,float s){V q=rotY(sub(p,P4(o)),yaw);q=mul(q
   d+=.0011f*expf(-SQ((a.x)/.0009f))*ss(.012f,.020f,q.z)+.0011f*expf(-SQ((a.x-.0092f)/.0010f))*ss(.008f,.017f,q.z);return smax(d,-.0108f-q.y,.004f)*s;}
 #define HP 124   // 頭：位置3 yaw pitch roll 眼睛 耳朵
 static inline V headl(V p){V q=sub(p,P4(HP));q=rotY(q,G[HP+3]);q=rotX(q,-G[HP+4]);float c=cosf(G[HP+5]),s=sinf(G[HP+5]);return v(c*q.x+s*q.y,-s*q.x+c*q.y,q.z);}
-#define EC v(.0197f,.0040f,.0292f)
-#define ER .0118f
-static V eloc(V a){V e=sub(a,EC);e=rotY(e,.33f);e=rotX(e,.06f);float c=cosf(.17f),s=sinf(.17f);return v(c*e.x+s*e.y,-s*e.x+c*e.y,e.z);} // 眼睛座標：x 往外、z 往前，外眼角稍微上揚
-static float earf(V a,float back){V e=sub(a,v(.0250f,.0262f,-.0065f));float c=cosf(.44f+.30f*back),s=sinf(.44f+.30f*back);e=v(c*e.x-s*e.y,s*e.x+c*e.y,e.z);e=rotY(e,.42f+1.0f*back);e=rotX(e,-.10f-.55f*back);
-  const float H=.0455f;float t=cl(e.y/H,-.3f,1);float w=.0225f*powf(mx(1-t,0),.70f)*(1+.16f*t)+.0011f;V q=v(e.x,0,(e.z+.0030f*(1-t))*1.45f);float r=sqrtf(q.x*q.x+q.z*q.z);float d=(r-w)*.72f;d=smax(d,e.y-H,.003f);d=smax(d,-.012f-e.y,.004f);
+#define EC v(.0222f,.0020f,.0275f)
+#define ER .0103f
+static V eloc(V a){V e=sub(a,EC);e=rotY(e,.36f);e=rotX(e,.02f);float c=cosf(.14f),s=sinf(.14f);return v(c*e.x+s*e.y,-s*e.x+c*e.y,e.z);} // 眼睛座標：x 往外、z 往前，外眼角稍微上揚
+static float earf(V a,float back){V e=sub(a,v(.0258f,.0225f,-.0085f));float c=cosf(.40f+.30f*back),s=sinf(.40f+.30f*back);e=v(c*e.x-s*e.y,s*e.x+c*e.y,e.z);e=rotY(e,.45f+1.0f*back);e=rotX(e,-.12f-.55f*back);
+  const float H=.0450f;float t=cl(e.y/H,-.3f,1);float w=.0228f*powf(mx(1-t,0),.74f)*(1+.14f*t)+.0012f;V q=v(e.x,0,(e.z+.0030f*(1-t))*1.40f);float r=sqrtf(q.x*q.x+q.z*q.z);float d=(r-w)*.72f;d=smax(d,e.y-H,.003f);d=smax(d,-.012f-e.y,.004f);
   float in=(r-(w-.0030f))*.72f;in=smax(in,.0035f-e.y,.006f);d=smax(d,-in,.0012f);               // 挖空
   d=smax(d,e.z-.10f*w-.0010f,.0025f);return d;}                                         // 前面打開
+// 比例對照真貓照片：頭寬＝頭頂到下巴；眼睛在 45% 高、鼻子在 75%、口鼻部寬約等於兩眼中心的距離
+#define MY (-.0282f-.0030f*sinf(cl(a.x/.0150f,0,1)*2.7f))
 static float headx(V p,int closed){V a=v(fabsf(p.x),p.y,p.z);
-  float d=ell(a,v(0,.0070f,-.0060f),v(.0385f,.0350f,.0430f));
-  d=smin(d,ell(a,v(.0225f,-.0115f,.0070f),v(.0240f,.0220f,.0255f)),.016f);         // 臉頰
-  d=smin(d,ell(a,v(0,.0170f,.0170f),v(.0250f,.0170f,.0190f)),.014f);               // 額頭
-  d=smin(d,cone(a,v(0,.0090f,.0330f),v(0,-.0040f,.0480f),.0088f,.0072f),.010f);    // 鼻樑
-  d=smin(d,ell(a,v(0,-.0150f,.0330f),v(.0200f,.0130f,.0190f)),.012f);
-  d=smax(d,-ell(a,v(.0225f,.0045f,.0440f),v(.0125f,.0105f,.0100f)),.010f);         // 眼窩
-  d=smin(d,ell(a,v(.0082f,-.0140f,.0445f),v(.0106f,.0086f,.0110f)),.0045f);        // 鬍鬚墊
-  d=smin(d,ell(a,v(0,-.0248f,.0390f),v(.0100f,.0072f,.0095f)),.0085f);             // 下巴
-  d+=.0016f*expf(-SQ(a.x/.0011f))*ss(-.0075f,-.0100f,p.y)*ss(-.0185f,-.0160f,p.y)*ss(.040f,.048f,p.z); // 人中
-  {float yy=-.0182f-.0040f*sinf(cl(a.x/.0135f,0,1)*3.0f)+.0010f;d+=.0013f*expf(-SQ((p.y-yy)/.0011f))*ss(.0125f,.0085f,a.x)*ss(.036f,.042f,p.z);}      // 嘴線
-  d=smin(d,ell(a,v(0,-.0062f,.0545f),v(.0056f,.0034f,.0036f)),.0022f);d=smin(d,ell(a,v(0,-.0088f,.0545f),v(.0026f,.0030f,.0032f)),.002f); // 鼻頭
-  d=smax(d,-ell(a,v(.0040f,-.0078f,.0572f),v(.0017f,.0011f,.0022f)),.0008f);
-  V e=eloc(a);float R=len(e);float lid=fabsf(R-(ER+.0009f))-.0010f;lid=smax(lid,-e.z-.002f,.003f);
-  d=smin(d,smax(R-(ER+.0016f),-1e3f,.001f),.0050f);
+  float d=ell(a,v(0,.0070f,-.0085f),v(.0395f,.0345f,.0410f));
+  d=smin(d,ell(a,v(.0170f,.0200f,-.0040f),v(.0230f,.0175f,.0240f)),.014f);         // 兩耳之間寬而平
+  d=smin(d,ell(a,v(.0235f,-.0105f,.0030f),v(.0232f,.0225f,.0270f)),.018f);         // 臉頰
+  d=smin(d,ell(a,v(0,.0135f,.0170f),v(.0255f,.0160f,.0180f)),.014f);               // 額頭
+  d=smin(d,cone(a,v(.0030f,.0070f,.0290f),v(.0022f,-.0125f,.0520f),.0098f,.0080f),.011f); // 鼻樑：寬、往前下方斜
+  d=smin(d,ell(a,v(0,-.0230f,.0330f),v(.0225f,.0145f,.0230f)),.013f);              // 口鼻部
+  d=smin(d,ell(a,v(0,-.0215f,.0120f),v(.0280f,.0180f,.0300f)),.016f);              // 下顎
+  d=smax(d,-ell(a,v(.0262f,.0035f,.0415f),v(.0115f,.0095f,.0085f)),.010f);         // 眼窩
+  d=smin(d,ell(a,v(.0092f,-.0222f,.0490f),v(.0128f,.0092f,.0120f)),.0060f);        // 鬍鬚墊
+  d=smin(d,ell(a,v(0,-.0335f,.0440f),v(.0120f,.0074f,.0112f)),.0100f);             // 下巴
+  d+=.0014f*expf(-SQ(a.x/.0011f))*ss(-.0185f,-.0200f,p.y)*ss(-.0290f,-.0265f,p.y)*ss(.046f,.054f,p.z); // 人中
+  d+=.0015f*expf(-SQ((p.y-MY)/.0011f))*ss(.0150f,.0105f,a.x)*ss(.040f,.046f,p.z);     // 嘴線
+  d=smin(d,ell(a,v(0,-.0148f,.0592f),v(.0068f,.0036f,.0042f)),.0024f);d=smin(d,ell(a,v(0,-.0180f,.0598f),v(.0032f,.0030f,.0034f)),.0022f); // 鼻頭：上寬下窄
+  d=smax(d,-ell(a,v(.0050f,-.0160f,.0628f),v(.0018f,.0011f,.0022f)),.0008f);
+  V e=eloc(a);float R=len(e);
+  d=smin(d,smax(R-(ER+.0014f),-1e3f,.001f),.0055f);
   float n=closed?1:0;
-  float up=.0073f-45.f*e.x*e.x,lo=-.0066f+44.f*e.x*e.x; // 上下眼皮的弧線（杏仁形）
-  if(!n){float op=smax(e.y-up,lo-e.y,.0012f);op=smax(op,.001f-e.z,.001f);d=smax(d,-mx(op,R-.030f),.0010f);d=mn(d,smax(R-(ER-.0012f),-1e3f,.001f));}
-  else{float yy=-.0030f+30.f*e.x*e.x-.0008f;if(e.z>0)d+=.0016f*expf(-SQ((e.y-yy)/.0009f))*ss(.0115f,.0090f,fabsf(e.x));}
-  return smin(d,earf(a,G[HP+7]),.0060f);}
+  float up=.0060f-56.f*e.x*e.x,lo=-.0062f+54.f*e.x*e.x; // 上下眼皮的弧線（杏仁形）
+  if(!n){float op=smax(e.y-up,lo-e.y,.0008f);op=smax(op,.001f-e.z,.001f);d=smax(d,-mx(op,R-.030f),.0010f);d=mn(d,smax(R-(ER-.0012f),-1e3f,.001f));}
+  else{float yy=-.0026f+30.f*e.x*e.x-.0008f;if(e.z>0)d+=.0015f*expf(-SQ((e.y-yy)/.0009f))*ss(.0108f,.0082f,fabsf(e.x));}
+  return smin(d,earf(a,G[HP+7]),.0070f);}
 // 0 整隻  1 只有頭  2 沒有頭的身體  3 尾巴
 static float body(V p){float d=chain(p,0,6,.050f);for(int i=0;i<3;i++)if(G[24+i*4+3]>0)d=smin(d,sph(p,P4(24+i*4),G[24+i*4+3]),.045f);return d;}
 static float legs(V p,float d){for(int i=0;i<4;i++){int o=36+i*16;float L=smin(cone(p,P4(o),P4(o+4),G[o+3],G[o+7]),cone(p,P4(o+4),P4(o+8),G[o+7],G[o+11]),.016f);d=smin(d,L,i<2?.020f:.024f);}

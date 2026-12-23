@@ -14,7 +14,7 @@ export async function createCats({ scene, load, B2T, renderer }) {
   // 真貓和玩偶：每個姿勢是一組節點，動作名稱就是姿勢名稱
   function model(G) {
     const g = G.scene, parts = {}, mix = new THREE.AnimationMixer(g), clips = Object.fromEntries(G.animations.map(c => [c.name, c]));
-    g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const [p, k] = o.name.split('_'); (parts[p] = parts[p] || []).push({ o, k }); o.visible = false; } });
+    g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const [p, k] = o.name.split('_'); if (k === 'hair') { o.castShadow = false; o.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); }; } /* 細毛是單層三角形，背面也照正面打光 */ (parts[p] = parts[p] || []).push({ o, k }); o.visible = false; } });
     root.add(g);
     return { g, parts, mix, clips, pose: null, set(p) { this.pose = p; for (const q in parts) for (const { o, k } of parts[q]) o.visible = q === p && k !== 'lid'; mix.stopAllAction(); if (clips[p]) { mix.clipAction(clips[p]).reset().play(); mix.setTime(0); } } };
   }

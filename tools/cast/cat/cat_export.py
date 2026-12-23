@@ -1,5 +1,5 @@
 # ---------- 輸出：每個姿勢一組節點（sit、sit_eye、sit_lid）和一段動作 ----------
-CT={np.dtype('f4'):5126,np.dtype('u4'):5125,np.dtype('u2'):5123,np.dtype('u1'):5121};buf=bytearray();GL=dict(asset=dict(version='2.0',generator='smart-mech-lab cat.py'),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],skins=[],accessors=[],bufferViews=[],materials=[dict(name='CatEye',pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.12)),dict(name='CatLid',pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.9))],textures=[],images=[],samplers=[dict(magFilter=9729,minFilter=9987)],buffers=[],animations=[])
+CT={np.dtype('f4'):5126,np.dtype('u4'):5125,np.dtype('u2'):5123,np.dtype('u1'):5121};buf=bytearray();GL=dict(asset=dict(version='2.0',generator='smart-mech-lab cat.py'),scene=0,scenes=[dict(nodes=[])],nodes=[],meshes=[],skins=[],accessors=[],bufferViews=[],materials=[dict(name='CatEye',pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.12)),dict(name='CatLid',pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.9)),dict(name='CatHair',doubleSided=True,pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.86))],textures=[],images=[],samplers=[dict(magFilter=9729,minFilter=9987)],buffers=[],animations=[])
 def bv(b,t=None):
     while len(buf)%4:buf.append(0)
     GL['bufferViews'].append(dict(buffer=0,byteOffset=len(buf),byteLength=len(b),**({'target':t} if t else {})));buf.extend(b);return len(GL['bufferViews'])-1
@@ -28,6 +28,7 @@ def build(name):
         if C is not None:at_['COLOR_0']=acc(np.c_[np.round(np.clip(C,0,1)*255),np.full(len(C),255)].astype('u1'),'VEC4',34962,True)
         GL['meshes'].append(dict(name=nn,primitives=[dict(attributes=at_,indices=acc(f.ravel().astype('u4' if len(v)>65535 else 'u2'),'SCALAR',34963),material=mat)]));GL['nodes'].append(dict(name=nn,mesh=len(GL['meshes'])-1,skin=sk));GL['scenes'][0]['nodes'].append(len(GL['nodes'])-1)
     node(name,v,N,f,weights(v,S),fur_,uv);e=mesh_eye(S);node(name+'_eye',e[0],e[1],e[3],weights(e[0],S,'head'),0,C=e[2])
+    if name[:4]!='plus':q=hairs(S,v,f);node(name+'_hair',q[0],q[1],q[3],weights(q[0],S),2,C=q[2])
     if not S['closed']:l=lidmesh(S);node(name+'_lid',l[0],l[1],l[3],weights(l[0],S,'head'),1,C=l[2])
     # 動作：呼吸、尾巴擺、頭看來看去（第 0 秒＝雕塑的姿勢）
     T=8.;n=int(T*FPS)+1;t=np.arange(n)/FPS;tm=acc(t.astype('f4'),'SCALAR',mm=True);A=dict(name=name,samplers=[],channels=[]);w0=2*np.pi/T

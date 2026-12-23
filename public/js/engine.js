@@ -51,7 +51,7 @@ export const TASKS = {
   },
   // 題目 5：圖片是真貓的照片，相機常常被騙，要加看溫度；玩偶放在電毯上也會熱，所以也不能只看溫度
   t5: {
-    id: 't5', name: '機甲被騙了', pass: 80, studio: 'house', perItem: 6, items: 8, temp: 1,
+    id: 't5', name: '機甲被騙了', pass: 85, studio: 'house', perItem: 6, items: 8, temp: 1,
     classes: { cat: '真的貓', toy: '貓玩偶', pic: '貓的圖片' },
     actions: ['feed', 'tidy', 'ask', 'patrol'],
     table: { cat: { feed: 'right', tidy: 'harm', patrol: 'miss' }, toy: { tidy: 'right', feed: 'fuss', patrol: 'miss' }, pic: { patrol: 'right', feed: 'fuss', tidy: 'fuss' } },
