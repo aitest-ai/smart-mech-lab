@@ -57,10 +57,12 @@ def paint(p,N,S):
     for y1,k1,z1 in((-.0030,.34,-.004),(-.0155,.10,.002)):b=mix(b,DK,np.exp(-((y-y1-k1*(ax-.034)+w2)/.0017)**2)*ss(.0300,.0335,ax)*ss(.034,.022,z)*ss(z1-.024,z1-.010,z)*.95)
     b=mix(b,DK,ss(.3,.8,np.sin((z+wob)/.016*6.28))*ss(-.008,-.022,z)*ss(-.018,.0,y)*.55)
     mz=ss(.0225,.0155,np.hypot(ax*1.0,(y+.0255)*1.12)+w2*1.6)*ss(.018,.036,z);b=mix(b,WH,mz);b=mix(b,WH,ss(-.021,-.030,y+w2*1.5)*ss(-.014,.012,z)*.95)
-    e=eloc(h);b=mix(b,'#f8ead2',ss(.0062,.0016,eop(h)+.0022*ss(.0,.008,e[:,0]))*.62)
+    e=eloc(h);op_=eop(h)+.0016*ss(.0,.008,e[:,0]);front=ss(.0,.003,e[:,2])   # 眼皮跟臉同色，淺色只有眼眶外窄窄一圈（閉眼時更淡）
+    b=mix(b,'#efcfa0',np.exp(-((op_-.0022)/.0013)**2)*front*(.22 if S['closed'] else .50))
+    if S['closed']:ly=e[:,1]-(-.0032+34*e[:,0]**2);b=mix(b,'#b87a42',np.exp(-(np.maximum(ly,-ly*2.2)/.0022)**2)*ss(.0095,.0060,np.abs(e[:,0]))*front*.45);b=mix(b,'#a9693a',np.exp(-((e[:,1]-(.0046-40*e[:,0]**2))/.0007)**2)*ss(.0080,.0045,np.abs(e[:,0]))*front*.35)
     b=mix(b,'#7a4424',np.exp(-((ax-(.0098-.05*(y+.001)))/.0012)**2)*ss(.0030,-.0015,y)*ss(-.0125,-.0070,y)*ss(.022,.030,z)*.5)
     op=eop(h)
-    cl_=S['closed'];rim=(np.exp(-((e[:,1]-(-.0034+30*e[:,0]**2))/.0008)**2)*ss(.0112,.0088,np.abs(e[:,0]))) if cl_ else ss(.0014,.0006,op)
+    cl_=S['closed'];rim=(np.exp(-((e[:,1]-(-.0032+34*e[:,0]**2))/.00062)**2)*ss(.0088,.0066,np.abs(e[:,0]))) if cl_ else ss(.0014,.0006,op)
     b=mix(b,'#3f2618',rim*ss(.0,.003,e[:,2]));
     ear=ss(.0270,.0330,y)*ss(.008,.014,ax);inner=ear*ss(.0008,.0026,S['earin'](h));b=mix(b,'#ffd9c6',inner);b=mix(b,'#fffaf0',inner*ss(.014,.004,ax-.012-.35*np.maximum(y-.03,0))*.85);b=mix(b,DK,ear*(1-inner)*ss(.050,.068,y)*.45)
     ns_=ss(1.08,.94,np.hypot(ax/np.interp(y,[-.0197,-.0172,-.0117],[.0028,.0050,.0076]),(y+.0147)/.0054))*ss(.0485,.0502,z);b=mix(b,'#cf7d70',ns_)
@@ -139,11 +141,17 @@ def hairs(S,v,f,n=None):
     p,N,C,T,ln=[q[ok] for q in(p,N,C,T,ln)];m=len(p);J=rs.normal(0,.13,(m,3));lift=rs.uniform(.10,.30,m);d=T+N*lift[:,None]+J;d/=np.linalg.norm(d,axis=1,keepdims=True);w=np.cross(d,N);w/=np.linalg.norm(w,axis=1,keepdims=True);wd=.00033
     V=np.stack([p-w*wd-N*.0003,p+w*wd-N*.0003,p+d*ln[:,None]],1).reshape(-1,3);sh=rs.uniform(.90,1.16,m)[:,None]*(1-.45*(1-ao(p,N)))[:,None];c=np.clip(C*sh,0,1);c=np.stack([c*.96,c*.96,np.clip(c*1.06,0,1)],1).reshape(-1,3);return V,np.repeat(N,3,0),lin(c),np.arange(3*m).reshape(-1,3)
 def lidmesh(S):
-    """眨眼：蓋在眼睛上的一層眼皮（平常藏起來）"""
-    EC=np.array([.0159,.0048,.0280]);out=[];
+    """眨眼：取閉眼時那塊臉皮（平常藏起來），毛色和毛流用同一套畫法，邊緣和臉接得起來"""
+    S=dict(S,closed=1);L.set_pose(S['G'],len(S['G']));e0=eloc(np.zeros((1,3))+[1e-6,0,0])[0];A=(eloc(np.eye(3)*.01+[1e-6,0,0])-e0)/.01   # e=h@A+e0
+    nx,ny=62,54;X,Y=np.meshgrid(np.linspace(-.0098,.0098,nx),np.linspace(-.0086,.0084,ny),indexing='ij');e=np.c_[X.ravel(),Y.ravel(),np.full(nx*ny,.0170)];inv=np.linalg.inv(A);g=np.arange(nx*ny).reshape(nx,ny)
+    f=np.c_[g[:-1,:-1].ravel(),g[1:,:-1].ravel(),g[1:,1:].ravel(),g[:-1,:-1].ravel(),g[1:,1:].ravel(),g[:-1,1:].ravel()].reshape(-1,3);out=[]
+    keep=eop((e-e0)@inv)<.0034;f=f[keep[f].all(1)]
     for s in(1,-1):
-        A,B=np.meshgrid(np.linspace(0,1.12,14),np.linspace(0,2*np.pi,33),indexing='ij');d=np.stack([np.sin(A)*np.cos(B),np.sin(A)*np.sin(B),np.cos(A)],-1).reshape(-1,3);dr=Rot.from_euler('y',s*16,degrees=True).apply(d);v=EC*[s,1,1]+dr*.01090
-        c=np.tile(rgb('#e9bd86'),(len(d),1));c=mix(c,'#4a2c1c',np.exp(-((d[:,1]+.30-.33*d[:,0]**2)/.055)**2)*ss(.92,.8,np.abs(d[:,0])));i,j=[q.ravel() for q in np.meshgrid(range(13),range(32),indexing='ij')];f=np.c_[i*33+j,(i+1)*33+j,(i+1)*33+j+1,i*33+j,(i+1)*33+j+1,i*33+j+1].reshape(-1,3)
-        out.append((S['Hr'].apply(v)+S['head'],S['Hr'].apply(dr),lin(c),f+len(out)*len(v)))
+        W=lambda e:S['Hr'].apply(((e-e0)@inv)*[s,1,1])+S['head'];q=e.copy()
+        for _ in range(40):q[:,2]-=np.clip(at(4,W(q)),-.002,.002)*.8
+        p=W(q);n=grad(4,p);n/=np.linalg.norm(n,axis=1,keepdims=True);C,T,bald,inn=paint(p,n,S);c=np.clip(C*(furry(p,T,bald)*(1-.42*(1-ao(p,n))))[:,None],0,1)
+        ed=ss(.0034,.0024,eop((e-e0)@inv));v=p+n*(-.0002+.0006*ed)[:,None];ff=f if s>0 else f[:,::-1];fn=np.cross(v[ff[:,1]]-v[ff[:,0]],v[ff[:,2]]-v[ff[:,0]])
+        if np.einsum('ij,ij->i',fn,n[ff[:,0]]).mean()<0:ff=ff[:,::-1]
+        u,k=np.unique(ff,return_inverse=True);out.append((v[u],n[u],lin(c[u]),k.reshape(-1,3)+sum(len(o[0]) for o in out)))
     return[np.concatenate(q) for q in zip(*out)]
 if __name__=='__main__' and 'plush' not in sys.argv[0]:exec(open('cat_export.py').read())

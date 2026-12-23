@@ -44,7 +44,7 @@ static float headx(V p,int closed){V a=v(fabsf(p.x),p.y,p.z);
   float n=closed?1:0;
   
   if(!n){float op=smax(eyeop(e),.001f-e.z,.001f);d=smax(d,-mx(op,R-.030f),.0010f);d=mn(d,smax(R-(ER-.0012f),-1e3f,.001f));}
-  else{float yy=-.0026f+30.f*e.x*e.x-.0008f;if(e.z>0)d+=.0015f*expf(-SQ((e.y-yy)/.0009f))*ss(.0108f,.0082f,fabsf(e.x));}
+  else{float yy=-.0032f+34.f*e.x*e.x;if(e.z>0)d+=.0011f*expf(-SQ((e.y-yy)/.0008f))*ss(.0088f,.0064f,fabsf(e.x));}
   return smin(d,earf(a,G[HP+7]),.0070f);}
 // 0 整隻  1 只有頭  2 沒有頭的身體  3 尾巴
 static float body(V p){float d=chain(p,0,6,.050f);for(int i=0;i<3;i++)if(G[24+i*4+3]>0)d=smin(d,sph(p,P4(24+i*4),G[24+i*4+3]),.045f);return d;}
