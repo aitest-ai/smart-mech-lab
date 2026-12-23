@@ -65,7 +65,7 @@ F elder(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(eS,mul(eD,UA)),wr=add(e
   case 0:return smax(eHead(p),1.085f-p.y,.004f);
   case 1:{V h=v(p.x,p.y-OY,p.z-.006f);float az=atan2f(fabsf(h.x),h.z+.02f);
     float up=ell(h,v(0,1.186f,-.020f),v(.1165f,.1150f,.1245f)),n=sqrtf(h.x*h.x/(.1165f*.1165f)+(h.z+.020f)*(h.z+.020f)/(.1245f*.1245f));float lo=(n-1+.10f*mx(0,1.186f-h.y)/.1f)*.118f;float sk=h.y>1.186f?up:lo;
-    float yl=1.240f-.030f*ss(.35f,.85f,az)-.057f*ss(.70f,1.22f,az)-.080f*ss(1.68f,1.98f,az);sk=smax(sk,yl-h.y,.016f);sk=smax(sk,-ell(h,v(0,1.12f,-.012f),v(.100f,.085f,.105f)),.006f);float d=curls(p,sk);
+    float yl=1.240f-.030f*ss(.35f,.85f,az)-.057f*ss(.70f,1.22f,az)-.080f*ss(1.66f,2.30f,az);sk=smax(sk,yl-h.y,.016f);sk=smax(sk,-ell(h,v(0,1.12f,-.012f),v(.100f,.085f,.105f)),.006f);float d=curls(p,sk);
     float x0=.0325f+.0012f*sinf(h.z*95),q2=(h.x-x0)/.0080f,q3=(h.x-x0)/.0030f,on=ss(-.045f,.010f,h.z)*(.30f+.70f*ss(1.232f,1.262f,h.y));   // 分線：兩側頭髮慢慢變薄，不切開
     float fill=ell(h,v(0,1.186f,-.014f),v(.1262f,.1246f,.1342f));fill=smax(fill,fabsf(h.x-x0)-.030f,.036f);fill=smax(fill,-.030f-h.z,.02f);fill=smax(fill,1.2235f-h.y,.014f);d=smin(d,fill,.0110f);   // 補平髮根之間的小凹洞
     d+=on*(.0092f*expf(-q2*q2)+.0005f*expf(-q3*q3));return d;}

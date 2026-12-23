@@ -31,7 +31,7 @@ pos=np.array(pos);NB=len(names);bi={n:i for i,n in enumerate(names)}
 HC=np.array([0,1.186+OY,-.014]);HR=np.array([.1200,.1185,.1280]);TL=Rot.from_euler('xz',[.16,-.22])   # 髮旋偏前、偏左＝側分
 drift=lambda a:-.80*np.exp(-((a+.05)/.80)**2)+.40*np.exp(-((a-1.35)/.45)**2)
 def yend(a):  # 瀏海到眉毛上方、蓋住耳朵上半、後面到後頸
-    return np.interp(np.abs(a),[0,.45,.80,1.10,1.40,1.80,2.4,3.15],[1.228,1.220,1.196,1.150,1.124,1.100,1.076,1.072])+OY
+    return np.interp(np.abs(a),[0,.45,.80,1.10,1.40,1.80,2.4,3.15],[1.228,1.220,1.196,1.150,1.128,1.112,1.076,1.072])+OY
 def shell(q):
     """方向 → 頭髮外殼上的點；赤道以下幾乎垂直往下（才蓋得住耳朵上緣）"""
     q=np.asarray(q,float);n=np.linalg.norm(q)
@@ -66,6 +66,14 @@ def make_hair():
                 q=shell((1-f)**2*S+2*f*(1-f)*M*1.12+f*f*E_);nn=q/np.linalg.norm(q);lift=(.0085 if sd<0 else .006)*np.sin(np.pi*min(1,f*1.25))**1.0*(1-.35*u)
                 P.append(HC+q*HR+nn*((-.0045 if lay==0 else .0005)+lift*(f<.8)+.0022*np.sin(7*f+w0))+np.array([0,.0030*np.sin(6*f+w0),0]))
             add(P,.0125 if lay==0 else .0105,.0060,(.45,.85,1,.88,.58,.25));SIDE_L.append(sd)
+    def skin_x(y,z):   # 臉側皮膚的位置（由外往內找）
+        x=np.linspace(.135,.06,151);d=at(0,np.c_[x,np.full(151,y),np.full(151,z)]);i=np.argmax(d<0);return x[i]
+    for sd in(1,-1):   # 鬢角：從瀏海底下往耳前垂的細髮，越靠臉越短、越往下越薄
+        for i in range(6):
+            u=i/5;z0=.037-.019*u;z1=.0270-.0150*u;y0=1.180-.010*u;y1=1.150-.028*u+[.002,-.003,.003,-.002,.003,-.001][i];P=[]
+            for f in np.linspace(0,1,19):
+                y=y0+(y1-y0)*f+OY;z=z0+(z1-z0)*f**.8+.0012*np.sin(5*f+i)+.006;x=skin_x(y,z);P.append([sd*(x-.0008+.0012*(1-f)),y,z])
+            add(P,.0031,0,(1,1,.95,.75,.45,.15));SIDE_L.append(sd)
     return np.array(A,np.float32)
 cu=make_hair();L.set_curls(np.ascontiguousarray(cu.reshape(-1)),len(cu));print('curls',len(cu))
 def hair_uv(v,f):

@@ -63,14 +63,17 @@ F gFoot(V q){ // 光腳：有腳背、腳踝骨和五根腳趾
   return smax(d,.0205f-q.y,.004f);}
 F gPad(V q){float w=sqrtf(q.x*q.x+(q.z+.028f)*(q.z+.028f))-.041f,t=sqrtf(q.x*q.x*.90f+(q.z-.112f)*(q.z-.112f))-.053f;return smin(w,t,.13f);}
 F gCollarCut(V p){return cone(p,v(0,1.222f,.000f),v(0,1.35f,.020f),.0600f,.0860f);}
+// 髮際線高度：額頭 M 字 → 太陽穴 → 耳前鬢角（收到耳屏附近）→ 耳後 → 後頸
+F gLine(float az,float ax){return .0745f+.0050f*ss(.008f,.046f,ax)-.0605f*ss(.80f,1.12f,az)-.027f*ss(1.00f,1.24f,az)*ss(1.64f,1.44f,az)-.066f*ss(1.60f,2.60f,az);}
+static float gDist(float az,float y){float best=1,yl=gLine(az,.088f*sinf(mn(az,1.57f)));V q=v(0,y,0);V A=v(0,0,0);for(int j=-16;j<=16;j++){float b=fabsf(az+j*.030f);V B=v(j*.030f*.088f,gLine(b,.088f*sinf(mn(b,1.57f))),0);if(j>-16)best=mn(best,cone(q,A,B,0,0));A=B;}return y>yl?best:-best;}
 F gpa(int part,V p){V a=v(fabsf(p.x),p.y,p.z);V el=add(gS,mul(gD,UA)),wr=add(gS,mul(gD,UA+FA));el.z=-.016f;wr.z=-.004f;V q=sub(a,v(.095f,0,-.012f));q=rotY(q,.15f);
   switch(part){
   case 0:return smax(gHead(p),1.150f-p.y,.004f);
   case 1:{ // 短平頭：兩側推薄、上面平
     V h=v(p.x,p.y-HY,p.z-.004f);float ax=fabsf(h.x),az=atan2f(ax,h.z+.012f);float top=ss(.030f,.085f,h.y);
     float s;
-    float yl=.0745f+.0050f*ss(.008f,.046f,ax);yl=yl-(.0745f-.012f)*ss(.86f,1.10f,az)-.064f*ss(1.62f,2.25f,az); // 額頭 M 字、鬢角、後頸
-    float fd=ss(-.002f,.032f,h.y-yl);s=ell(h,v(0,.024f,-.018f),v(.0890f,.0930f,.1040f))-(-.0008f+(.0030f+.0118f*top)*fd);s=smax(s,h.y-.1290f,.020f);s=smax(s,(yl-h.y)*.8f,.0030f);s=smax(s,-ell(v(ax,h.y,h.z),v(.090f,-.004f,-.012f),v(.020f,.0330f,.0215f)),.006f);
+    float yl=gLine(az,ax),dl=gDist(az,h.y);   // dl＝離髮際線真正的距離，直的邊也會慢慢變薄
+    float fd=ss(-.001f,.026f,dl);s=mn(ell(h,v(0,.024f,-.018f),v(.0890f,.0930f,.1040f)),gHead(p))-(-.0010f+(.0042f+.0106f*top)*fd);s=smax(s,h.y-.1290f,.020f);s=smax(s,-dl,.0030f);s=smax(s,-ell(v(ax,h.y,h.z),v(.090f,-.004f,-.012f),v(.020f,.0330f,.0215f)),.006f);
     return s-.0008f*top*sinf(h.x*420+2*sinf(h.z*150))*sinf(h.z*390+1.5f*sinf(h.x*170));}
   case 2:{V r=sub(a,gS);float t=dot(r,gD),n=-(r.x+r.y)*.70710678f;float d=limb(t,n,a.z-(-.014f+(t>UA?(t-UA)/FA*.010f:0)),TA,11);d=smax(d,t-(UA+FA+.012f),.010f);
     d=smin(d,ell(a,v(el.x-.005f,el.y-.005f,el.z-.0300f),v(.0145f,.0145f,.0100f)),.012f);d=smin(d,ell(a,add(wr,v(-.0030f,.0230f,-.0180f)),v(.0075f,.0075f,.0065f)),.007f);
