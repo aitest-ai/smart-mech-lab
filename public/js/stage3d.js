@@ -584,7 +584,7 @@ export async function createStage(container) {
     onAct && onAct(); if (ev.act === 'stove') { setFace(OUT_FACE[ev.out] || 'idle'); await sleep(1300); } else await showOutcome(E, false, 'living'); await sleep(700);
   }
   // ---------- 題目 9 的演出：照程式的順序一個地方一個地方找，找到就拿給阿嬤 ----------
-  async function playFind(ev, fast, onLook, onAct) { hurry = 2.3; try { await find9(ev, fast, onLook, onAct); } finally { hurry = 1; } }
+  async function playFind(ev, fast, onLook, onAct) { hurry = 2.3; try { await find9(ev, fast, onLook, onAct); } finally { hurry = 1; carry = null; kit.all && kit.all(null); } }
   async function find9(ev, fast, onLook, onAct) {
     restArms(); cine = null; placeItem(null); grandma('Sit', 'Seat_Sofa'); const all = kit.all(ev.spots); setLight(ev.spots[1].person.light);
     if (!fast) { await driveTo(HEAR, false); setFace('look'); cine = shotOf3([-1.9, -0.75, 1.35], [-1.55, 1.7, 0.78], 42); await sleep(1100); cine = null; }

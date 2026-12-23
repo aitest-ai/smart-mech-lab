@@ -166,7 +166,7 @@ function findKit({ root }) {
   let clones = [];
   /** 六個地方的東西一起擺出來（spots 是 { 1: {p, place, yaw}, … }），回傳每個地方的節點 */
   function all(spots) { clones.forEach(c => root.remove(c)); clones = []; const out = {}; root.visible = !!spots; if (spots) for (const k in spots) { const it = spots[k]; if (it.p === 'none') continue; const P = PLACE_OF.t9[k], n = node[it.p].clone(); n.visible = true; n.position.set(P.at[0], P.at[2], -P.at[1]); n.rotation.set(0, it.yaw || 0, 0); root.add(n); clones.push(n); out[k] = n; } root.updateMatrixWorld(true); return out; }
-  return { node, all, set: (it, I) => node[I.g], hide() { for (const k in node) node[k].visible = false; }, extras: () => [] };
+  return { node, all, set: (it, I) => node[I.g], hide() { for (const k in node) node[k].visible = false; }, extras: () => clones }; // 拍照時藏起來，不然會和要拍的東西疊在一起
 }
 
 /* ---------- 題目 8 出任務用：電話、水壺的蒸氣 ---------- */
