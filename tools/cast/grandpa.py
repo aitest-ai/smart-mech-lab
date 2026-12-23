@@ -76,11 +76,13 @@ def shirt_uv(v,n,f):
     return vi,uv,inv.reshape(-1,3)
 def triuv(v,n,f,s):
     fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);ax=np.abs(fn).argmax(1);u,inv=np.unique((f*3+ax[:,None]).ravel(),return_inverse=True);vi=u//3;a=u%3;p=v[vi];return vi,np.where((a==0)[:,None],p[:,[2,1]],np.where((a==1)[:,None],p[:,[0,2]],p[:,[0,1]]))/s,inv.reshape(-1,3)
+exec(open('even.py').read())
 for k,(mt,col,h,tri,(lo,hi)) in P.items():
     lo,hi=np.array(lo,float),np.array(hi,float);hh=.010;n=np.ceil((hi-lo)/hh).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,lo.astype(np.float32),hh,*map(int,n),o);q=np.argwhere(o<hh*1.4);a=lo+(q.min(0)-1)*hh;b=lo+(q.max(0)+1)*hh
     n=np.ceil((b-a)/h).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,a.astype(np.float32),h,*map(int,n),o);v,f,_,_=marching_cubes(o,0);v=v*h+a;f=f[:,::-1];pair=k in(2,6,7,8);t=tri//2 if pair else tri
     if t<len(f): v,f=fs.simplify(v.astype(np.float32),f.astype(np.int32),target_reduction=1-t/len(f),agg=3)
     v=v.astype(float)
+    if k in(0,2):v,f=even(k,v,f,.0062 if k==0 else .0150)
     if pair: f=np.r_[f,f[:,::-1]+len(v)];v=np.r_[v,v*[-1,1,1]]
     if np.einsum('ij,ij->',np.cross(v[f[:,0]],v[f[:,1]]),v[f[:,2]])<0:f=f[:,::-1]
     N=grad(k,v);A=ao(v,N,(0,) if k==1 else None);C=skincol(k,v) if 'Skin' in mt else np.tile(rgb(col),(len(v),1))

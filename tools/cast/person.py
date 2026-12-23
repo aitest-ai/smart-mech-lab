@@ -40,11 +40,13 @@ def shoe_w(v):
     W=np.zeros((len(v),NB));z=v[:,2]-J['toe'][2];t=ss(-.012,.022,z)*.8
     for s,qq in(('_l',1),('_r',-1)):m=v[:,0]*qq>0;W[m,bi['foot'+s]]=1-t[m];W[m,bi['toe'+s]]=t[m]
     return W
+exec(open('even.py').read())
 def sculpt(k,h,tri,box,pair=False):
     lo,hi=np.array(box[0],float),np.array(box[1],float);hh=.010;n=np.ceil((hi-lo)/hh).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,lo.astype(np.float32),hh,*map(int,n),o);q=np.argwhere(o<hh*1.5);a=lo+(q.min(0)-1)*hh;b=lo+(q.max(0)+1)*hh
     n=np.ceil((b-a)/h).astype(int)+1;o=np.zeros(n,np.float32);L.egrid(k,a.astype(np.float32),h,*map(int,n),o);v,f,_,_=marching_cubes(o,0);v=v*h+a;f=f[:,::-1];t=tri//2 if pair else tri
     if t<len(f):v,f=fs.simplify(v.astype(np.float32),f.astype(np.int32),target_reduction=1-t/len(f),agg=3)
     v=v.astype(float)
+    if k in(0,2):v,f=even(k,v,f,.0062 if k==0 else .0150)
     if pair:f=np.r_[f,f[:,::-1]+len(v)];v=np.r_[v,v*[-1,1,1]]
     if np.einsum('ij,ij->',np.cross(v[f[:,0]],v[f[:,1]]),v[f[:,2]])<0:f=f[:,::-1]
     return v,f,grad(k,v)

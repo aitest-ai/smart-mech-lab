@@ -25,6 +25,7 @@ PLAN.md 是最早的規劃書。之後依使用者的回饋，辨識改成「在
 - 2026-12-23 起訪客有骨架：每個零件一個節點（Body、Shirt…），每個姿勢一段動作（wave、stand、hold、folder）。動作寫在 `motion.py`（腳用 IK 釘住、呼吸、換重心、眨眼；揮手角度量自 CMU 動作捕捉 111_37、113_27、141_16），輸出在 `people_export.py`。**第 0 秒＝拍照和檢定固定用的姿勢**，改動作要重建 t3 檢定資料。連續圖 `people/strip.py`，影片 `people/film.py`。
 - 臉型規則（使用者看過）：顴骨不凸、臉頰不鼓；下顎線用 `JAWCUT` 切出來，脖子上端往後收、接合弧度小（約 1 公分），不可以有雙下巴感。
 - 臉不可以圓得像球：臉頰和嘴邊用 `CHEEKPLANE` 削出兩個面（數字由 `people/face_planes.py` 量每個人的臉算出來），比平面只鼓約 3–5 公釐。
+- 皮膚的網格要經過 `even.py`（切勻細長三角形），不然脖子、手臂這種直筒會出現直線條。
 - 嘴唇是 `lips.py` 做的真曲面（七個人共用公式、各自的數字），臉上配合 `sdf.c` 的 `MOUTHFORM`；不要再用「畫一條線」的嘴。
 - 長袖（Sleeves）是一整件，穿長袖時不顯示 Shirt；戴帽子時 Hair 換成 HairCap（壓扁的頭髮）；規則在 `stage3d.js` 的 `visitor()`。陌生男 man_a、陌生女 wom_b 用新姿勢 `folder`。
 - 已放進本分支的 `public/models/people/`，門口情境都演過。
