@@ -12,32 +12,32 @@ static float paw(V p,int o,float yaw,float s){V q=rotY(sub(p,P4(o)),yaw);q=mul(q
   d+=.0011f*expf(-SQ((a.x)/.0009f))*ss(.012f,.020f,q.z)+.0011f*expf(-SQ((a.x-.0092f)/.0010f))*ss(.008f,.017f,q.z);return smax(d,-.0108f-q.y,.004f)*s;}
 #define HP 124   // 頭：位置3 yaw pitch roll 眼睛 耳朵
 static inline V headl(V p){V q=sub(p,P4(HP));q=rotY(q,G[HP+3]);q=rotX(q,-G[HP+4]);float c=cosf(G[HP+5]),s=sinf(G[HP+5]);return v(c*q.x+s*q.y,-s*q.x+c*q.y,q.z);}
-#define EC v(.0222f,.0020f,.0275f)
-#define ER .0103f
+#define EC v(.0208f,.0020f,.0212f)
+#define ER .0130f
 static V eloc(V a){V e=sub(a,EC);e=rotY(e,.36f);e=rotX(e,.02f);float c=cosf(.14f),s=sinf(.14f);return v(c*e.x+s*e.y,-s*e.x+c*e.y,e.z);} // 眼睛座標：x 往外、z 往前，外眼角稍微上揚
 static float earf(V a,float back){V e=sub(a,v(.0258f,.0225f,-.0085f));float c=cosf(.40f+.30f*back),s=sinf(.40f+.30f*back);e=v(c*e.x-s*e.y,s*e.x+c*e.y,e.z);e=rotY(e,.45f+1.0f*back);e=rotX(e,-.12f-.55f*back);
   const float H=.0450f;float t=cl(e.y/H,-.3f,1);float w=.0228f*powf(mx(1-t,0),.74f)*(1+.14f*t)+.0012f;V q=v(e.x,0,(e.z+.0030f*(1-t))*1.40f);float r=sqrtf(q.x*q.x+q.z*q.z);float d=(r-w)*.72f;d=smax(d,e.y-H,.003f);d=smax(d,-.012f-e.y,.004f);
   float in=(r-(w-.0030f))*.72f;in=smax(in,.0035f-e.y,.006f);d=smax(d,-in,.0012f);               // 挖空
   d=smax(d,e.z-.10f*w-.0010f,.0025f);return d;}                                         // 前面打開
 // 比例對照真貓照片：頭寬＝頭頂到下巴；眼睛在 45% 高、鼻子在 75%、口鼻部寬約等於兩眼中心的距離
-#define MY (-.0282f-.0030f*sinf(cl(a.x/.0150f,0,1)*2.7f))
+#define MY (-.0268f-.0030f*sinf(cl(a.x/.0120f,0,1)*1.9f))
 static float headx(V p,int closed){V a=v(fabsf(p.x),p.y,p.z);
   float d=ell(a,v(0,.0070f,-.0085f),v(.0395f,.0345f,.0410f));
   d=smin(d,ell(a,v(.0170f,.0200f,-.0040f),v(.0230f,.0175f,.0240f)),.014f);         // 兩耳之間寬而平
   d=smin(d,ell(a,v(.0235f,-.0105f,.0030f),v(.0232f,.0225f,.0270f)),.018f);         // 臉頰
   d=smin(d,ell(a,v(0,.0135f,.0170f),v(.0255f,.0160f,.0180f)),.014f);               // 額頭
-  d=smin(d,cone(a,v(.0030f,.0070f,.0290f),v(.0022f,-.0125f,.0520f),.0098f,.0080f),.011f); // 鼻樑：寬、往前下方斜
-  d=smin(d,ell(a,v(0,-.0230f,.0330f),v(.0225f,.0145f,.0230f)),.013f);              // 口鼻部
+  d=smin(d,cone(a,v(.0030f,.0080f,.0285f),v(.0020f,-.0110f,.0455f),.0100f,.0082f),.014f); // 鼻樑：寬、往前下方斜
+  d=smin(d,ell(a,v(0,-.0215f,.0270f),v(.0250f,.0150f,.0235f)),.020f);              // 口鼻部
   d=smin(d,ell(a,v(0,-.0215f,.0120f),v(.0280f,.0180f,.0300f)),.016f);              // 下顎
-  d=smax(d,-ell(a,v(.0262f,.0035f,.0415f),v(.0115f,.0095f,.0085f)),.010f);         // 眼窩
-  d=smin(d,ell(a,v(.0092f,-.0222f,.0490f),v(.0128f,.0092f,.0120f)),.0060f);        // 鬍鬚墊
-  d=smin(d,ell(a,v(0,-.0335f,.0440f),v(.0120f,.0074f,.0112f)),.0100f);             // 下巴
-  d+=.0014f*expf(-SQ(a.x/.0011f))*ss(-.0185f,-.0200f,p.y)*ss(-.0290f,-.0265f,p.y)*ss(.046f,.054f,p.z); // 人中
-  d+=.0015f*expf(-SQ((p.y-MY)/.0011f))*ss(.0150f,.0105f,a.x)*ss(.040f,.046f,p.z);     // 嘴線
-  d=smin(d,ell(a,v(0,-.0148f,.0592f),v(.0068f,.0036f,.0042f)),.0024f);d=smin(d,ell(a,v(0,-.0180f,.0598f),v(.0032f,.0030f,.0034f)),.0022f); // 鼻頭：上寬下窄
-  d=smax(d,-ell(a,v(.0050f,-.0160f,.0628f),v(.0018f,.0011f,.0022f)),.0008f);
+  d=smax(d,-ell(a,v(.0275f,.0030f,.0455f),v(.0130f,.0110f,.0085f)),.014f);         // 眼窩
+  d=smin(d,ell(a,v(.0095f,-.0212f,.0405f),v(.0135f,.0088f,.0118f)),.0120f);        // 鬍鬚墊
+  d=smin(d,ell(a,v(0,-.0305f,.0350f),v(.0125f,.0074f,.0112f)),.0110f);             // 下巴
+  d+=.0009f*expf(-SQ(a.x/.0012f))*ss(-.0185f,-.0200f,p.y)*ss(-.0290f,-.0265f,p.y)*ss(.038f,.046f,p.z); // 人中
+  d+=.0005f*expf(-SQ((p.y-MY)/.0014f))*ss(.0125f,.0070f,a.x)*ss(.034f,.041f,p.z);     // 嘴線
+  d=smin(d,ell(a,v(0,-.0140f,.0526f),v(.0066f,.0036f,.0042f)),.0030f);d=smin(d,ell(a,v(0,-.0172f,.0526f),v(.0032f,.0030f,.0034f)),.0022f); // 鼻頭：上寬下窄
+  d=smax(d,-ell(a,v(.0049f,-.0152f,.0560f),v(.0018f,.0011f,.0022f)),.0008f);
   V e=eloc(a);float R=len(e);
-  d=smin(d,smax(R-(ER+.0014f),-1e3f,.001f),.0055f);
+  d=smin(d,R-(ER+.0009f),.0075f);
   float n=closed?1:0;
   float up=.0060f-56.f*e.x*e.x,lo=-.0062f+54.f*e.x*e.x; // 上下眼皮的弧線（杏仁形）
   if(!n){float op=smax(e.y-up,lo-e.y,.0008f);op=smax(op,.001f-e.z,.001f);d=smax(d,-mx(op,R-.030f),.0010f);d=mn(d,smax(R-(ER-.0012f),-1e3f,.001f));}
