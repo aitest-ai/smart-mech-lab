@@ -20,8 +20,8 @@ F headB(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);f
   d=smax(d,-ell(a,v(.0325f,.0040f,.0975f),v(.0235f,.0175f,.0155f)),.020f);d=smin(d,cone(a,v(.0140f,.0270f,.0790f),v(.0480f,.0265f,.0650f),.0045f,.0040f),.020f);
   d=smin(d,cone(a,v(0,.0140f,.0800f),v(0,-.0200f,.0975f),.0058f,.0070f),.014f);d=smin(d,ell(a,v(0,-.0245f,.1005f),v(.0094f,.0082f,.0094f)),.009f);d=smin(d,ell(a,v(.0095f,-.0275f,.0920f),v(.0060f,.0060f,.0080f)),.007f);d=smax(d,-ell(a,v(.0052f,-.0335f,.0960f),v(.0032f,.0022f,.0038f)),.004f);
   
-  MOUTHFORM(-.0585f,0.0236f,0.0056f)return d;}
-F headS(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.215f,-.024f),v(0,1.390f,-.010f),.0410f,.0400f),.024f);return smin(d,cone(n,v(.012f,1.245f,.012f),v(.038f,1.385f,-.012f),.0080f,.0110f),.020f);}
+  MOUTHFORM(-.0585f,0.0236f,0.0056f)JAWCUT(-.1045f,.0600f,.40f,.0080f)return d;}
+F headS(V p0){V p=v(p0.x/K,(p0.y-HY)/K,(p0.z-.004f)/K),a=v(fabsf(p.x),p.y,p.z);float d=earx(headB(p0),a,&EA)*K;V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.215f,-.024f),v(0,1.390f,-.019f),.0405f,.0370f),.010f);return smin(d,cone(n,v(.012f,1.245f,.012f),v(.035f,1.385f,-.018f),.0075f,.0100f),.012f);}
 F neckcut(V p){return smin(cone(p,v(0,1.300f,-.006f),v(0,1.42f,.010f),.0560f,.0760f),cone(v(p.x,p.y,p.z-.07f),v(0,1.195f,0),v(0,1.300f,-.02f),.0060f,.0480f),.020f);}
 static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z-.004f)/K),ha=v(a.x/K,h.y,h.z);V el=add(S,mul(D7,UA)),wr=add(S,mul(D7,UA+FA));el.z=-.015f;wr.z=-.002f;V r=sub(a,S);float t=dot(r,D7),n=-(r.x+r.y)*.70710678f,zc=a.z-(-.012f+(t>UA?(t-UA)/FA*.010f:0)),y=p.y,ang=atan2f(p.x,p.z);
   V q=rotY(sub(a,v(.087f,0,-.012f)),.10f);
@@ -39,6 +39,6 @@ static float part(int k,V p){V a=v(fabsf(p.x),p.y,p.z),h=v(p.x/K,(p.y-HY)/K,(p.z
     V b=v(fabsf(q.x),q.y-.0445f,q.z-.082f);d=smin(d,smin(ell(b,v(.0085f,0,0),v(.0085f,.0050f,.0040f)),sph(b,v(0,0,.001f),.0034f),.002f),.002f);return smax(d,.006f-q.y,.004f);}
   case 8:{float w=sqrtf(q.x*q.x+(q.z+.030f)*(q.z+.030f))-.0315f,tt=sqrtf(q.x*q.x*.95f+(q.z-.094f)*(q.z-.094f))-.0370f;return smax(smin(w,tt,.10f),fabsf(q.y-.0045f)-.0045f,.003f);}
   case 10:{float hd=headS(p)/K,u=cl((ha.x-.0135f)/.038f,0,1),yc=.0275f+.0058f*sinf(2.9f*u)-.0040f*u,w=.0027f*(1-.55f*u);float rr=sqrtf((h.y-yc)*(h.y-yc)+(hd-.0002f)*(hd-.0002f)*2.2f+powf(mx(0,fabsf(ha.x-.0325f)-.0180f),2));return p.z<0?1:(rr-w)*K;}
-  case 16:return maskx(h,headS(p)/K,.0000f,-.1010f,.0600f,v(.0800f,.0170f,-.0050f),v(.0800f,-.0230f,-.0060f))*K;
+  case 16:return maskx(h,headS(p)/K,.0000f,-.1090f,.0600f,v(.0800f,.0170f,-.0050f),v(.0800f,-.0230f,-.0060f))*K;
   }return 1;}
 EXPORTS

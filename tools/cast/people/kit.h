@@ -26,8 +26,9 @@ F curls(V p,float lim,float k){float d=lim;for(int i=0;i<NC;i++){float b=len(sub
 F collarx(V p,float y,float z0,float R,float wd,float tip,float gap,float sl){float zz=p.z-z0,r=sqrtf(p.x*p.x*1.02f+zz*zz*.92f),top=y-sl*zz,u=top-p.y;float f=fabsf(p.x)/.05f;float w=wd+tip*ss(.0f,.05f,zz)*expf(-powf((fabsf(p.x)-.034f)/.020f,2));
   float s=fabsf(r-(R+.0052f+u*.52f))-.0030f;s=smax(s,smax(-u,u-w,.005f),.005f);float in=smax(fabsf(r-(R+u*.12f))-.0026f,smax(-u,u-wd-.030f,.004f),.005f);s=smin(s,in,.004f);if(zz>0)s=smax(s,(gap+u*.62f)-fabsf(p.x),.005f);return s*.85f;}
 // 口罩：貼著臉的一層布＋掛耳繩。hd＝到臉的距離，h＝頭部座標
-F maskx(V h,float hd,float top,float bot,float w,V e1,V e2){V a=v(fabsf(h.x),h.y,h.z);float s=smin(hd-.0030f,ell(h,v(0,(top+bot)*.5f,.058f),v(w*.86f,(top-bot)*.50f,.050f)),.022f);s=fabsf(s-.0030f)-.0026f;s=smax(s,h.y-(top-.42f*a.x+.0f),.004f);s=smax(s,bot+.32f*a.x-h.y,.004f);s=smax(s,a.x-w,.004f);s=smax(s,.012f-h.z,.004f);
-  s-=.0009f*sinf((h.y+.10f*a.x)*420)*ss(w*.9f,w*.7f,a.x);V Q1[]={v(w-.003f,top-.42f*w-.003f,.047f),v(w+.010f,e1.y-.006f,.022f),e1},Q2[]={v(w-.003f,bot+.32f*w+.004f,.036f),v(w+.012f,e2.y-.010f,.012f),e2};return mn(s,mn(path(a,Q1,3,.0015f,.0015f),path(a,Q2,3,.0015f,.0015f)));}
+F maskx(V h,float hd,float top,float bot,float w,V e1,V e2){V a=v(fabsf(h.x),h.y,h.z);float s=smin(hd-.0030f,ell(h,v(0,(top+bot)*.5f,.058f),v(w*.86f,(top-bot)*.50f,.050f)),.022f);s=fabsf(s-.0030f)-.0026f;s=smax(s,h.y-(top-.42f*a.x+.0f),.004f);s=smax(s,bot+.32f*a.x-h.y,.004f);s=smax(s,a.x-w,.004f);s=smax(s,.012f+.028f*ss(top-.076f,top-.102f,h.y)-h.z,.004f);
+  s-=.0009f*sinf((h.y+.10f*a.x)*420)*ss(w*.9f,w*.7f,a.x);// 耳掛：貼著臉的表面走到耳朵前面
+  V o=v(0,h.y,h.z);float l1=cone(o,v(0,top-.42f*w-.010f,.084f),v(0,e1.y,e1.z+.004f),0,0),l2=cone(o,v(0,bot+.32f*w+.006f,.050f),v(0,e2.y,e2.z+.002f),0,0),l=mn(l1,l2),st=sqrtf(l*l+(hd-.0010f)*(hd-.0010f))-.0019f;return mn(s,mx(st,.035f-a.x));}
 static float part(int k,V p);
 #define EXPORTS void egrid(int k,const float*o,float h,int nx,int ny,int nz,float*out){_Pragma("omp parallel for schedule(dynamic)") for(int i=0;i<nx;i++)for(int j=0;j<ny;j++)for(int z=0;z<nz;z++)out[((long)i*ny+j)*nz+z]=part(k,v(o[0]+i*h,o[1]+j*h,o[2]+z*h));} \
 void eat(int k,const float*p,int n,float*out){_Pragma("omp parallel for") for(int i=0;i<n;i++)out[i]=part(k,v(p[i*3],p[i*3+1],p[i*3+2]));}

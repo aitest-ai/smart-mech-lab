@@ -30,6 +30,7 @@ F gHead(V p0){V p=v(p0.x,p0.y-HY,p0.z-.004f),a=v(fabsf(p.x),p.y,p.z);
   d=smin(d,cone(a,v(0,.0180f,.0830f),v(0,-.0190f,.1040f),.0078f,.0105f),.014f);d=smin(d,ell(a,v(0,.0010f,.0960f),v(.0095f,.0110f,.0080f)),.008f);  // 鼻樑（微微隆起）
   d=smin(d,ell(a,v(0,-.0250f,.1070f),v(.0142f,.0112f,.0125f)),.010f);d=smin(d,ell(a,v(.0142f,-.0290f,.0970f),v(.0088f,.0086f,.0105f)),.007f);d=smax(d,-ell(a,v(.0076f,-.0372f,.1020f),v(.0044f,.0032f,.0050f)),.004f);
   
+  JAWCUT(-.1105f,.0600f,.38f,.0085f)
   MOUTHFORM(-.0580f,.0275f,.0036f)
   if(p.z>.02f&&p.y>-.11f&&p.y<.08f){
     GR(.0019f,.0036f,v(.0200f,-.0225f,.0930f),v(.0310f,-.0400f,.0850f),v(.0370f,-.0590f,.0760f),v(.0375f,-.0720f,.0690f))   // 法令紋
@@ -45,8 +46,8 @@ F gHead(V p0){V p=v(p0.x,p0.y-HY,p0.z-.004f),a=v(fabsf(p.x),p.y,p.z);
     float hx=1;for(int i=0;i<8;i++)hx=smin(hx,cone(e,H[i],H[i+1],.0033f,.0033f),.0015f);er=smin(er,hx,.0035f);
     V G[]={v(.0058f,.0165f,-.0040f),v(.0072f,.0060f,-.0098f),v(.0068f,-.0075f,-.0092f),v(.0056f,-.0155f,-.0015f)};float ah=1;for(int i=0;i<3;i++)ah=smin(ah,cone(e,G[i],G[i+1],.0027f,.0027f),.002f);er=smin(er,ah,.004f);
     er=smin(er,ell(e,v(.0052f,-.0055f,.0125f),v(.0038f,.0058f,.0036f)),.004f);d=smin(d,er,.0055f);}
-  V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.150f,-.028f),v(0,1.330f,-.010f),.0520f,.0490f),.024f);
-  d=smin(d,cone(n,v(.013f,1.178f,.016f),v(.046f,1.325f,-.012f),.0100f,.0130f),.020f);d=smin(d,ell(n,v(0,1.262f,.0300f),v(.0080f,.0130f,.0100f)),.020f);return d;}   // 頸肌、喉結
+  V n=v(fabsf(p0.x),p0.y,p0.z);d=smin(d,cone(n,v(0,1.150f,-.028f),v(0,1.330f,-.020f),.0515f,.0455f),.012f);
+  d=smin(d,cone(n,v(.013f,1.178f,.016f),v(.043f,1.325f,-.018f),.0095f,.0120f),.013f);d=smin(d,ell(n,v(0,1.258f,.0210f),v(.0080f,.0130f,.0100f)),.020f);return d;}   // 頸肌、喉結
 F gHand(V p,V w,V d){V n=v(d.y,-d.x,0);V q=sub(p,w);V l=v(dot(q,d),dot(q,n),q.z);if(l.x>.21f||l.x<-.08f)return mx(.02f,len(q)-.215f);
   float r=ell(l,v(.048f,-.0005f,-.0005f),v(.052f,.0140f,.0390f));r=smin(r,ell(l,v(.070f,-.0010f,0),v(.028f,.0115f,.0375f)),.012f);                    // 方厚的手掌
   r=smin(r,cone(l,v(.014f,.006f,.014f),v(.046f,.0080f,.0260f),.0140f,.0120f),.012f);r=smin(r,cone(l,v(.014f,.004f,-.014f),v(.058f,.004f,-.0265f),.0130f,.0100f),.012f);

@@ -115,3 +115,6 @@ for(int i=0;i<n;i++){V q=v(p[i*3],p[i*3+1],p[i*3+2]);if(part>=0)out[i]=one(c,par
 // 嘴巴周圍的起伏：嘴唇底下微凸、人中、下唇下面的凹、嘴角的小窩。Y＝唇縫高度、W＝嘴半寬、C＝嘴角上揚
 #define SQ(x) ((x)*(x))
 #define MOUTHFORM(Y,W,C) if(a.z>.03f){d+=-.0020f*expf(-SQ(a.x/(W*.95f))-SQ((a.y-(Y))/.0095f))+.0021f*expf(-SQ(a.x/.0150f)-SQ((a.y-(Y)+.0150f)/.0046f))+.0011f*expf(-SQ(a.x/.0030f)-SQ((a.y-(Y)-.0125f)/.0055f))+.0013f*expf(-SQ((a.x-(W)-.0012f)/.0034f)-SQ((a.y-(Y)-(C))/.0050f));}
+
+// 下顎線：從下巴往後往上斜切一刀（Y＝下巴底、Z＝下巴前後位置、S＝往耳朵上升的斜度、R＝稜線圓潤度）。要在接脖子之前用
+#define JAWCUT(Y,Z,S,R) d=smax(d,(Y)+(S)*cl((Z)-a.z,-.03f,.095f)-a.y,R);
