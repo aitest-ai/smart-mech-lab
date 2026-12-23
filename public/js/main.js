@@ -295,12 +295,13 @@ function mixPhotos() {
     for (const q of Object.values(by)) for (let i = 0; i < Math.min(3, q.length); i++) { const p = q[Math.floor(i * q.length / Math.min(3, q.length))]; if ((n[p.cls] = (n[p.cls] || 0) + 1) <= TASK.cap) out.push({ cls: p.cls, pose: p.pose, from, kind: k }); } }
   return out;
 }
+let phLoading = false;
 async function loadPhotos() {
   const my = ++photoLoad, task = TASK.id, saved = isMix() ? mixPhotos() : phSaved().filter(p => p && p.pose && CLS.includes(p.cls));
-  const list = [];
+  const list = []; phLoading = saved.length > 0; checkReady();
   for (const p of saved) { const s = await shootPose(p.pose, p.from); if (my !== photoLoad || task !== TASK.id) return; if (s) list.push({ ...p, img: s.img, rgba: s.rgba, n: ++photoN }); }
   PHOTOS = list; renderTeach(); if (isFlat() || isMix()) renderShelf(); if (S.tab === 'teach' && isHouse()) openHouse();
-  await embedAll();
+  await embedAll(); if (my === photoLoad) { phLoading = false; checkReady(); }
 }
 // 還沒算特徵的照片一張一張算（連拍時先拍完再算，拖曳才不會卡）
 let embedding = null;
@@ -488,7 +489,7 @@ function renderQuiz(rs) {
     const grid = el('div', 'qgrid'), det = el('div', 'det');
     const show = r => {
       for (const t of grid.children) t.classList.toggle('on', t.r === r);
-      det.innerHTML = `<div class="bars">${CLS.map(c => `<div style="--c:${colorOf(c)}"><span>${TASK.classes[c]}</span><b><i style="width:${r.g.votes[c] || 0}%"></i></b><span>${r.g.votes[c] || 0}</span></div>`).join('')}</div>
+      det.innerHTML = `<div class="bars">${(r.q.kind ? CLS.filter(c => TASKS[KINDS[r.q.kind].from].classes[c]) : CLS).map(c => `<div style="--c:${colorOf(c)}"><span>${TASK.classes[c]}</span><b><i style="width:${r.g.votes[c] || 0}%"></i></b><span>${r.g.votes[c] || 0}</span></div>`).join('')}</div>
         <div>其實是<b>${esc(r.q.name)}</b>，機甲說是<b>${r.g.label ? TASK.classes[r.g.label] : '不知道'}</b>。</div>${r.q.heat ? `<div class="twin"><figure><img src="${r.q.img}" alt="相機看到的樣子"><figcaption>相機</figcaption></figure><figure><img src="${r.q.heat}" alt="溫度畫面"><figcaption>溫度 <b>${r.q.temp}</b> 度</figcaption></figure></div>` : ''}${r.q.smoke != null ? `<div class="twin"><figure><img src="${r.q.img}" alt="相機看到的樣子"><figcaption>煙霧 <b>${r.q.smoke}</b></figcaption></figure></div>` : ''}
         <div class="near">${isSnd() ? '最像的錄音' : '最像的照片'}：${r.g.near.map(n => isFlat() ? `<button class="nb"><img src="${n.p.img}" alt=""><small style="--c:${colorOf(n.p.cls)}">${TASK.classes[n.p.cls]}</small></button>` : `<img src="${n.p.img}" alt="">`).join('')}${r.q.wave ? '<button class="btn alt sm" id="qhear">聽一次</button>' : ''}</div>`;
       if (r.q.wave) det.querySelector('#qhear').onclick = () => SND.playWave(r.q.wave);
@@ -631,7 +632,7 @@ function party() { // 通過檢定的彩紙
 }
 function checkReady() {
   const ok = CLS.filter(c => PHOTOS.some(p => p.cls === c && p.vec)).length >= 2;
-  $('need').textContent = ok ? '' : isMix() ? '先到前面四題拍照片，機甲才認得出來。' : `先回到「教機甲」，至少${isSnd() ? '錄兩種聲音給機甲聽' : '拍兩類照片給機甲看'}。`;
+  $('need').textContent = ok ? '' : phLoading ? '機甲正在準備照片，請等一下。' : isMix() ? '先到前面四題拍照片，機甲才認得出來。' : `先回到「教機甲」，至少${isSnd() ? '錄兩種聲音給機甲聽' : '拍兩類照片給機甲看'}。`;
   $('goPractice').disabled = $('goExam').disabled = !ok || busy;
   return ok;
 }
@@ -686,7 +687,7 @@ async function start(kind) {
     const see = () => { if (sc.sound && !quick() && SFX.isOn()) SND.playWave(SND.synth(sc.sound)); seeOne(ev, kind === 'exam' ? '' : imgOf(ev.id)); };
     const onLook = k => { if (st && !k) st.say('gran'); const L = ev.trail[k]; seeOne(L, kind === 'exam' ? '' : EV_IMG[ev.id + '_' + L.at] || BLANK_IMG()); };
     const act = () => {
-      score += ev.pts; $('live').textContent = `${score} 分`; dot.className = ev.out; if (!quick()) SFX.play((ev.act === 'call' || ev.act === 'refuse') && ev.out === 'right' ? 'call' : OUT_SFX[ev.out]);
+      score += ev.pts; $('live').textContent = `${res.events.length > 10 ? Math.round(score * 10 / res.events.length) : score} 分`; dot.className = ev.out; if (!quick()) SFX.play((ev.act === 'call' || ev.act === 'refuse') && ev.out === 'right' ? 'call' : OUT_SFX[ev.out]);
       if (st) { st.say('robot', `${esc(ev.say || ACT_NAME[ev.act])}<br><span class="chip ${ev.out}">${OUTCOME[ev.out]}　${pts(ev.pts)}</span>`); st.say('gran', granLine(ev, sc)); st.say('visitor', visitorLine(ev, sc)); st.say('thing', thingLine(ev, sc)); }
     };
     if (st) { st.pov = $('pov').checked; await st.playEvent({ ...sc, act: ev.act, out: ev.out, trail: ev.trail }, { fast, onSee: see, onAct: act, onLook }); }

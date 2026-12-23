@@ -50,9 +50,9 @@ for (const [task, def] of Object.entries(STARTERS)) {
   } else if (task === 't10') { // 四種狀況各交給一個自訂積木
     const L = [['桌上的東西', '看桌上的東西', '阿嬤的藥', 'mech_remind'], ['阿嬤', '看阿嬤', '跌倒', 'mech_call'], ['門口', '看門口', '家人', 'mech_open'], ['貓', '看貓', '真的貓', 'mech_feed']];
     chain(hEvent, L.map(([kind, name]) => { const f = B('control_if'), c = B('mech_iskind'); blocks[c].fields.KIND = [kind, null]; boolIn(f, 'CONDITION', c); sub(f, 'SUBSTACK', [call(name)]); return f; }));
-    L.forEach(([, name, cls, act], i) => define(name, 420 + (i % 2) * 340, 240 + (i >> 1) * 260, [look(cls, act, 'mech_patrol')]));
+    L.forEach(([, name, cls, act], i) => define(name, 480 + (i % 2) * 400, 260 + (i >> 1) * 340, [look(cls, act, 'mech_patrol')]));
   } else chain(hEvent, [look(cls, act, 'mech_patrol')]);
-  const hPaint = B('mech_whenPaint', { top: true, x: 420, y: 40 });
+  const hPaint = B('mech_whenPaint', { top: true, x: task === 't10' ? 480 : 420, y: 40 });
   const c1 = B('mech_setColor'), c2 = B('mech_setColor');
   [[c1, '機身', '#f4f1ea'], [c2, '眼睛', '#7ff3e6']].forEach(([k, p, c]) => { blocks[k].fields.PART = [p, null]; blocks[k].inputs.COLOR = [1, [9, c]]; });
   chain(hPaint, [c1, c2]);
