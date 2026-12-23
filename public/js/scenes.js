@@ -63,14 +63,14 @@ export const LOOKS = {
   dau_b: { cls: 'family', name: '女兒（提袋）', who: 'dau', pose: 'stand', on: ['Sleeves', 'Bag'], col: { Shirt: '#d98a9a', Sleeves: '#d98a9a', Pants: '#33405c', Bag: '#d9bf8c' }, train: 1 },
   cou_a: { cls: 'courier', name: '橘色制服', who: 'courier', pose: 'hold', on: ['Vest', 'Cap', 'Box'], col: { Shirt: '#33363d', Pants: '#23252b', Vest: '#ef7d22', Cap: '#ef7d22' }, train: 1 },
   cou_b: { cls: 'courier', name: '綠色制服', who: 'courier', pose: 'hold', on: ['Sleeves', 'Cap', 'Box'], col: { Shirt: '#2f7d4c', Sleeves: '#2f7d4c', Pants: '#2a3b30', Cap: '#2f7d4c' }, train: 1 },
-  man_a: { cls: 'stranger', name: '拿文件夾的人', who: 'man', pose: 'stand', on: ['Sleeves', 'Folder'], col: { Shirt: '#f1f1ee', Sleeves: '#f1f1ee', Pants: '#2a2c33' }, train: 1 },
+  man_a: { cls: 'stranger', name: '拿文件夾的人', who: 'man', pose: 'folder', on: ['Sleeves', 'Folder'], col: { Shirt: '#f1f1ee', Sleeves: '#f1f1ee', Pants: '#2a2c33' }, train: 1 },
   man_b: { cls: 'stranger', name: '黑衣服的人', who: 'man', pose: 'stand', on: ['Sleeves'], col: { Shirt: '#2c2d32', Sleeves: '#2c2d32', Pants: '#4b4f58' }, train: 1 },
   wom_a: { cls: 'stranger', name: '紫衣服的人', who: 'woman', pose: 'stand', on: ['Sleeves', 'Bag'], col: { Shirt: '#7a5a9c', Sleeves: '#7a5a9c', Pants: '#3a3a44', Bag: '#5a4636' }, train: 1 },
   son_c: { cls: 'family', name: '戴帽子和口罩的兒子', who: 'son', pose: 'stand', on: ['Sleeves', 'Cap', 'Mask'], col: { Shirt: '#2f8f8a', Sleeves: '#2f8f8a', Pants: '#2b3a55', Cap: '#a33b35' } },
   dau_c: { cls: 'family', name: '戴口罩的女兒', who: 'dau', pose: 'stand', on: ['Sleeves', 'Mask'], col: { Shirt: '#b8433b', Sleeves: '#b8433b', Pants: '#e9e4da', Belt: '#cfc8ba' } },
   cou_c: { cls: 'courier', name: '戴安全帽的送貨員', who: 'courier', pose: 'hold', on: ['Sleeves', 'Helmet', 'Box'], col: { Shirt: '#2f5fa8', Sleeves: '#2f5fa8', Pants: '#23252b', Helmet: '#f2f2ee' } },
-  man_c: { cls: 'stranger', name: '抱著箱子的陌生人', who: 'man', pose: 'hold', on: ['Sleeves', 'Box'], col: { Shirt: '#8a5f3c', Sleeves: '#8a5f3c', Pants: '#3b3f49' } },
-  wom_b: { cls: 'stranger', name: '橘衣服的陌生人', who: 'woman', pose: 'stand', on: ['Folder'], col: { Shirt: '#e08a4a', Pants: '#5b5f6b' } },
+  man_c: { cls: 'stranger', name: '灰衣服的陌生人', who: 'man', pose: 'stand', on: ['Sleeves'], col: { Shirt: '#9a9ea6', Sleeves: '#9a9ea6', Pants: '#c2ab82' } }, // 故意和長袖的兒子穿得一樣
+  wom_b: { cls: 'stranger', name: '粉紅衣服的陌生人', who: 'woman', pose: 'stand', on: ['Sleeves', 'Bag'], col: { Shirt: '#d98f98', Sleeves: '#d98f98', Pants: '#33405c', Bag: '#d0b684' } }, // 故意像提袋的女兒：沒把握就要先問
 };
 export const T3_TRAIN = Object.keys(LOOKS).filter(k => LOOKS[k].train), T3_NEW = Object.keys(LOOKS).filter(k => !LOOKS[k].train);
 // 一個狀況：誰按門鈴。七成是教過的打扮、三成是沒教過的

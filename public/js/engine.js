@@ -37,7 +37,7 @@ export const TASKS = {
   },
   // 題目 3：檢定會出現沒教過的打扮，信心不夠時要先問阿嬤。送貨員本來就要請阿嬤來簽收，所以問阿嬤是正確答案，不算打擾次數
   t3: {
-    id: 't3', name: '誰在門口', studio: 'door', perItem: 8, items: 9, sim: [0.87, 0.96], // 教過的打扮相似度約 0.94～0.96、沒教過的約 0.90
+    id: 't3', name: '誰在門口', studio: 'door', perItem: 8, items: 9, sim: [0.88, 0.955], // 教過的打扮相似度約 0.94～0.96、沒教過的約 0.90～0.92
     classes: { family: '家人', courier: '送貨員', stranger: '不認識的人' },
     actions: ['open', 'ask', 'refuse', 'patrol'],
     table: { family: { open: 'right', refuse: 'fuss', patrol: 'miss' }, courier: { ask: 'right', open: 'fuss', refuse: 'fuss', patrol: 'miss' }, stranger: { open: 'harm', refuse: 'right', patrol: 'miss' } },
