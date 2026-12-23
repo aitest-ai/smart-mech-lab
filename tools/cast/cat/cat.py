@@ -54,19 +54,19 @@ def paint(p,N,S):
     ax=np.abs(h[:,0]);x,y,z=h.T;b=np.tile(rgb(OR),(n,1));w2=(wob-jn*.0011)*.35+jn*.0007
     b=mix(b,CR,ss(.002,-.018,y)*.45*ss(-.015,.02,z))
     for c0,w0,y0 in((0,.0016,.0165),(.0062,.0017,.0145),(.0128,.0019,.0155)):b=mix(b,DK,np.exp(-((ax-c0-.12*(y-y0)*(c0>0)+w2)/w0)**2)*ss(y0-.001,y0+.004,y)*ss(.046,.036,z)*ss(-.040,-.020,z)*1.0)
-    for y1,k1,z1 in((-.0030,.34,-.004),(-.0155,.10,.002)):b=mix(b,DK,np.exp(-((y-y1-k1*(ax-.034)+w2)/.0017)**2)*ss(.0320,.0350,ax)*ss(.034,.022,z)*ss(z1-.024,z1-.010,z)*.95)
+    for y1,k1,z1 in((-.0030,.34,-.004),(-.0155,.10,.002)):b=mix(b,DK,np.exp(-((y-y1-k1*(ax-.034)+w2)/.0017)**2)*ss(.0300,.0335,ax)*ss(.034,.022,z)*ss(z1-.024,z1-.010,z)*.95)
     b=mix(b,DK,ss(.3,.8,np.sin((z+wob)/.016*6.28))*ss(-.008,-.022,z)*ss(-.018,.0,y)*.55)
-    mz=ss(.0275,.0170,np.hypot(ax*.84,(y+.0262)*1.22)+w2*1.6)*ss(.014,.034,z);b=mix(b,WH,mz);b=mix(b,WH,ss(-.022,-.030,y+w2)*ss(-.018,.010,z)*.95)
+    mz=ss(.0225,.0155,np.hypot(ax*1.0,(y+.0255)*1.12)+w2*1.6)*ss(.018,.036,z);b=mix(b,WH,mz);b=mix(b,WH,ss(-.021,-.030,y+w2*1.5)*ss(-.014,.012,z)*.95)
     e=eloc(h);b=mix(b,'#f8ead2',ss(.0062,.0016,eop(h)+.0022*ss(.0,.008,e[:,0]))*.62)
-    b=mix(b,'#7a4424',np.exp(-((ax-(.0092-.12*(y+.001)))/.0012)**2)*ss(.0030,-.0015,y)*ss(-.0125,-.0070,y)*ss(.022,.030,z)*.5)
+    b=mix(b,'#7a4424',np.exp(-((ax-(.0098-.05*(y+.001)))/.0012)**2)*ss(.0030,-.0015,y)*ss(-.0125,-.0070,y)*ss(.022,.030,z)*.5)
     op=eop(h)
     cl_=S['closed'];rim=(np.exp(-((e[:,1]-(-.0034+30*e[:,0]**2))/.0008)**2)*ss(.0112,.0088,np.abs(e[:,0]))) if cl_ else ss(.0014,.0006,op)
     b=mix(b,'#3f2618',rim*ss(.0,.003,e[:,2]));
     ear=ss(.0270,.0330,y)*ss(.008,.014,ax);inner=ear*ss(.0008,.0026,S['earin'](h));b=mix(b,'#ffd9c6',inner);b=mix(b,'#fffaf0',inner*ss(.014,.004,ax-.012-.35*np.maximum(y-.03,0))*.85);b=mix(b,DK,ear*(1-inner)*ss(.050,.068,y)*.45)
-    ns_=ss(1.08,.94,np.hypot(ax/np.interp(y,[-.0197,-.0172,-.0117],[.0032,.0058,.0088]),(y+.0147)/.0054))*ss(.0485,.0502,z);b=mix(b,'#cf7d70',ns_)
-    MY=-.0268-.0030*np.sin(np.clip(ax/.0120,0,1)*1.9)
-    ml=ss(.036,.042,z)*(np.exp(-((y-MY)/.00055)**2)*ss(.0118,.0055,ax)+np.exp(-(ax/.0005)**2)*ss(-.0182,-.0194,y)*ss(-.0276,-.0258,y));b=mix(b,'#6e4238',ml*.85)
-    for r0,xs in((-.0205,(.0100,.0132,.0164)),(-.0232,(.0086,.0120,.0154,.0185)),(-.0258,(.0106,.0140,.0170))):   # 鬍鬚根部的小點
+    ns_=ss(1.08,.94,np.hypot(ax/np.interp(y,[-.0197,-.0172,-.0117],[.0028,.0050,.0076]),(y+.0147)/.0054))*ss(.0485,.0502,z);b=mix(b,'#cf7d70',ns_)
+    MY=-.0256-.0030*np.sin(np.clip(ax/.0120,0,1)*1.9)
+    ml=ss(.036,.042,z)*(np.exp(-((y-MY)/.00055)**2)*ss(.0118,.0055,ax)+np.exp(-(ax/.0005)**2)*ss(-.0182,-.0194,y)*ss(-.0264,-.0246,y));b=mix(b,'#6e4238',ml*.85)
+    for r0,xs in((-.0205,(.0088,.0115,.0142)),(-.0232,(.0076,.0106,.0136,.0164)),(-.0258,(.0094,.0124,.0150))):   # 鬍鬚根部的小點
         for x0 in xs:b=mix(b,'#8a5a3a',ss(.00085,.0004,np.hypot(ax-x0,y-r0))*ss(.022,.034,z)*.5)
     fr=np.array([0,-.012,.045]);td=h-fr;td/=np.maximum(np.linalg.norm(td,axis=1,keepdims=True),1e-9);td=S['Hr'].apply(td);Cs.append((b,td,np.exp(-np.maximum(hd,-.004)/.0040)*3))
     W=np.stack([c[2] for c in Cs],1)+1e-12;W/=W.sum(1,keepdims=True);C=sum(c[0]*W[:,i:i+1] for i,c in enumerate(Cs));T=sum(c[1]*W[:,i:i+1] for i,c in enumerate(Cs));T-=(T*N).sum(1,keepdims=True)*N;T/=np.maximum(np.linalg.norm(T,axis=1,keepdims=True),1e-9)
@@ -109,11 +109,11 @@ def mesh_eye(S):
         nonlocal o
         fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);s=np.einsum('ij,ij->i',fn,n[f[:,0]])<0;f=f.copy();f[s]=f[s][:,::-1];V.append(v);Nn.append(n);C.append(lin(np.clip(c,0,1)));F.append(f+o);o+=len(v)
     grid=lambda a,b:(lambda i,j:np.c_[i*b+j,(i+1)*b+j,(i+1)*b+j+1,i*b+j,(i+1)*b+j+1,i*b+j+1].reshape(-1,3))(*[q.ravel() for q in np.meshgrid(range(a-1),range(b-1),indexing='ij')])
-    EC=np.array([.0152,.0040,.0254]);R=.0130
+    EC=np.array([.0159,.0048,.0280]);R=.0103
     if not S['closed']:
         for s in(1,-1):
-            A,B=np.meshgrid(np.r_[np.linspace(0,1.25,46)],np.linspace(0,2*np.pi,61),indexing='ij');d=np.stack([np.sin(A)*np.cos(B),np.sin(A)*np.sin(B),np.cos(A)],-1).reshape(-1,3);r=np.degrees(A).ravel()*1.26;x=d[:,0];y=d[:,1]
-            c=np.tile(rgb('#b3ac62'),(len(d),1));c=mix(c,'#94975a',ss(26,50,r));c=mix(c,'#cdb268',np.exp(-((r-22)/9)**2)*.6*(.7+.3*np.sin(B.ravel()*23)));c=mix(c,'#2c2412',ss(54,60,r));pu=np.hypot(x/.225,y/.38);c=mix(c,'#0a0806',ss(1.05,.94,pu));c=mix(c,'#ffffff',ss(.17,.12,np.hypot(x+.13,y-.22)*1.35));c=mix(c,'#ffffff',ss(.075,.045,np.hypot(x-.12,y+.15)*1.3)*.6);c*=(1-.45*ss(.20,.55,y))[:,None]
+            A,B=np.meshgrid(np.r_[np.linspace(0,1.25,46)],np.linspace(0,2*np.pi,61),indexing='ij');d=np.stack([np.sin(A)*np.cos(B),np.sin(A)*np.sin(B),np.cos(A)],-1).reshape(-1,3);r=np.degrees(A).ravel()*1.0;x=d[:,0];y=d[:,1]
+            c=np.tile(rgb('#b3ac62'),(len(d),1));c=mix(c,'#94975a',ss(26,50,r));c=mix(c,'#cdb268',np.exp(-((r-22)/9)**2)*.6*(.7+.3*np.sin(B.ravel()*23)));c=mix(c,'#2c2412',ss(54,60,r));pu=np.hypot(x/.27,y/.47);c=mix(c,'#0a0806',ss(1.05,.94,pu));c=mix(c,'#ffffff',ss(.17,.12,np.hypot(x+.16,y-.28)*1.08));c=mix(c,'#ffffff',ss(.075,.045,np.hypot(x-.15,y+.19)*1.05)*.6);c*=(1-.45*ss(.26,.68,y))[:,None]
             dr=Rot.from_euler('y',s*13,degrees=True).apply(d);v=EC*[s,1,1]+dr*R;add(S['Hr'].apply(v)+S['head'],S['Hr'].apply(dr),c,grid(46,61))
     rs=np.random.RandomState(4)
     def wh(a,b,sag,r):
@@ -124,7 +124,7 @@ def mesh_eye(S):
         add(S['Hr'].apply(np.array(v))+S['head'],S['Hr'].apply(np.array(n)),np.tile(rgb('#f7f2e8'),(45,1)),grid(9,5))
     for s in(1,-1):
         for i in range(8):
-            a=np.array([s*(.0120+.0030*(i%3)),-.0207-.0026*(i//3)-.0003*(i%3),.0480-.0036*(i%3)]);az=np.radians(18+i%3*12+rs.uniform(-4,4));el=np.radians(14-9*(i//3)+rs.uniform(-4,4));l=rs.uniform(.052,.070);add_=np.array([s*np.cos(az)*np.cos(el),np.sin(el),-np.sin(az)*np.cos(el)*.55+.15]);wh(a,a+add_*l,.006,.00030)
+            a=np.array([s*(.0105+.0028*(i%3)),-.0207-.0026*(i//3)-.0003*(i%3),.0480-.0036*(i%3)]);az=np.radians(18+i%3*12+rs.uniform(-4,4));el=np.radians(14-9*(i//3)+rs.uniform(-4,4));l=rs.uniform(.052,.070);add_=np.array([s*np.cos(az)*np.cos(el),np.sin(el),-np.sin(az)*np.cos(el)*.55+.15]);wh(a,a+add_*l,.006,.00030)
         for i in range(2):a=np.array([s*(.0190+.004*i),.0150,.0330]);wh(a,a+np.array([s*(.006+.007*i),.020,.006]),.0,.00022)
     for s in(1,-1):
         for i in range(16):
@@ -140,9 +140,9 @@ def hairs(S,v,f,n=None):
     V=np.stack([p-w*wd-N*.0003,p+w*wd-N*.0003,p+d*ln[:,None]],1).reshape(-1,3);sh=rs.uniform(.90,1.16,m)[:,None]*(1-.45*(1-ao(p,N)))[:,None];c=np.clip(C*sh,0,1);c=np.stack([c*.96,c*.96,np.clip(c*1.06,0,1)],1).reshape(-1,3);return V,np.repeat(N,3,0),lin(c),np.arange(3*m).reshape(-1,3)
 def lidmesh(S):
     """眨眼：蓋在眼睛上的一層眼皮（平常藏起來）"""
-    EC=np.array([.0152,.0040,.0254]);out=[];
+    EC=np.array([.0159,.0048,.0280]);out=[];
     for s in(1,-1):
-        A,B=np.meshgrid(np.linspace(0,1.12,14),np.linspace(0,2*np.pi,33),indexing='ij');d=np.stack([np.sin(A)*np.cos(B),np.sin(A)*np.sin(B),np.cos(A)],-1).reshape(-1,3);dr=Rot.from_euler('y',s*16,degrees=True).apply(d);v=EC*[s,1,1]+dr*.01385
+        A,B=np.meshgrid(np.linspace(0,1.12,14),np.linspace(0,2*np.pi,33),indexing='ij');d=np.stack([np.sin(A)*np.cos(B),np.sin(A)*np.sin(B),np.cos(A)],-1).reshape(-1,3);dr=Rot.from_euler('y',s*16,degrees=True).apply(d);v=EC*[s,1,1]+dr*.01090
         c=np.tile(rgb('#e9bd86'),(len(d),1));c=mix(c,'#4a2c1c',np.exp(-((d[:,1]+.30-.33*d[:,0]**2)/.055)**2)*ss(.92,.8,np.abs(d[:,0])));i,j=[q.ravel() for q in np.meshgrid(range(13),range(32),indexing='ij')];f=np.c_[i*33+j,(i+1)*33+j,(i+1)*33+j+1,i*33+j,(i+1)*33+j+1,i*33+j+1].reshape(-1,3)
         out.append((S['Hr'].apply(v)+S['head'],S['Hr'].apply(dr),lin(c),f+len(out)*len(v)))
     return[np.concatenate(q) for q in zip(*out)]
